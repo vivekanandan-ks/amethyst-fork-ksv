@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Näytä kelluva ylänuolipainike vierityksen edistymisrenkaalla</string>
     <string name="thread_pin_self_chain_enabled">Kiinnitä OP:n omat ketjut</string>
     <string name="thread_pin_self_chain_enabled_description">Pidä OP:n jatkovastaukset kiinnitettyinä ketjun yläosassa</string>
+    <string name="settings_section_modern">Moderni</string>
+    <string name="modern_floating_bars">Kelluvat palkit</string>
+    <string name="modern_floating_bars_description">Näytä yläpalkki, syötevälilehdet ja alapalkki pyöristettyinä pillereinä syötteen päällä</string>
+    <string name="modern_translucent_blur">Läpinäkyvyys ja sumennus</string>
+    <string name="modern_translucent_blur_description">Tee navigointipalkeista läpikuultavia huurre-sumennuksella tuetuissa ympäristöissä</string>
 </resources>

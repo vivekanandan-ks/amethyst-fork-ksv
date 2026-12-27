@@ -12454,4 +12454,9 @@
     <string name="thread_fab_enabled_description">显示带滚动进度环的悬浮向上箭头按钮</string>
     <string name="thread_pin_self_chain_enabled">置顶 OP 连贴</string>
     <string name="thread_pin_self_chain_enabled_description">将 OP 的后续连贴回复置顶显示在主题帖顶部</string>
+    <string name="settings_section_modern">现代</string>
+    <string name="modern_floating_bars">悬浮栏</string>
+    <string name="modern_floating_bars_description">将顶栏、信息流标签栏和底栏以圆角胶囊形式悬浮在内容上方</string>
+    <string name="modern_translucent_blur">透明与模糊</string>
+    <string name="modern_translucent_blur_description">在支持的设备上为导航栏启用半透明磨砂模糊效果</string>
 </resources>

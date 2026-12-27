@@ -12964,4 +12964,9 @@
     <string name="thread_fab_enabled_description">Mostrar el botón flotante de flecha hacia arriba con un anillo de progreso de desplazamiento</string>
     <string name="thread_pin_self_chain_enabled">Fijar hilos propios del OP</string>
     <string name="thread_pin_self_chain_enabled_description">Mantener las respuestas de continuación del OP fijadas al inicio del hilo</string>
+    <string name="settings_section_modern">Moderno</string>
+    <string name="modern_floating_bars">Barras flotantes</string>
+    <string name="modern_floating_bars_description">Mostrar la barra superior, las pestañas del feed y la barra inferior como píldoras redondeadas sobre el feed</string>
+    <string name="modern_translucent_blur">Transparencia y desenfoque</string>
+    <string name="modern_translucent_blur_description">Hacer translúcidas las barras de navegación con desenfoque esmerilado cuando sea compatible</string>
 </resources>

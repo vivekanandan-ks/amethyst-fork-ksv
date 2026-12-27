@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Montri la flosantan supren-sagan butonon kun rulumprogresa ringo</string>
     <string name="thread_pin_self_chain_enabled">Alpingli memfadenojn de OP</string>
     <string name="thread_pin_self_chain_enabled_description">Teni la daŭrigajn respondojn de OP alpinglitaj ĉe la supro de la fadeno</string>
+    <string name="settings_section_modern">Moderna</string>
+    <string name="modern_floating_bars">Flosantaj bretoj</string>
+    <string name="modern_floating_bars_description">Flosigi la supran breton, fluajn langetojn kaj malsupran breton kiel rondigitajn pilolojn super la fluo</string>
+    <string name="modern_translucent_blur">Travidebleco kaj malklarigo</string>
+    <string name="modern_translucent_blur_description">Fari navigbretojn duontravideblaj kun frosta malklarigo kie subtenate</string>
 </resources>

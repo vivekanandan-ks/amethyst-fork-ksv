@@ -14013,4 +14013,9 @@
     <string name="thread_fab_enabled_description">Показувати плаваючу кнопку зі стрілкою вгору та кільцем прогресу прокручування</string>
     <string name="thread_pin_self_chain_enabled">Закріплювати продовження OP</string>
     <string name="thread_pin_self_chain_enabled_description">Тримати ланцюжок відповідей OP закріпленим угорі теми</string>
+    <string name="settings_section_modern">Сучасний</string>
+    <string name="modern_floating_bars">Плаваючі панелі</string>
+    <string name="modern_floating_bars_description">Показувати верхню панель, вкладки стрічки й нижню панель як заокруглені капсули над стрічкою</string>
+    <string name="modern_translucent_blur">Прозорість і розмиття</string>
+    <string name="modern_translucent_blur_description">Зробити панелі навігації напівпрозорими з матовим розмиттям там, де це підтримується</string>
 </resources>

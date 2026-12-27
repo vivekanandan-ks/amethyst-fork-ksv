@@ -23,6 +23,7 @@ package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.notifications
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -36,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.model.NOTIFICATION_LAST_READ_KEY
 import com.vitorpamplona.amethyst.commons.model.UiSettingsFlow
@@ -54,9 +56,11 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.WatchScrollToTop
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverLazyListState
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverPagerState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
 import com.vitorpamplona.amethyst.commons.ui.platform.NotificationProviderPrompt
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.notifications.ObserveInboxRelayListAndDisplayIfNotFound
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.TabRowHeight
@@ -167,11 +171,14 @@ private fun SingleNotificationsScaffold(
         topBar = {
             Column {
                 NotificationTopBar(accountViewModel, nav, showSpinner = true)
-                SummaryBar(
-                    state = notifSummaryState,
-                    typeFilter = typeFilter,
-                    onTypeFilterChange = onTypeFilterChange,
-                )
+                FloatingTabBarPill {
+                    SummaryBar(
+                        state = notifSummaryState,
+                        typeFilter = typeFilter,
+                        onTypeFilterChange = onTypeFilterChange,
+                        transparent = true,
+                    )
+                }
             }
         },
         bottomBar = {
@@ -219,28 +226,36 @@ private fun SplitNotificationsScaffold(
         topBar = {
             Column {
                 NotificationTopBar(accountViewModel, nav, showSpinner = false)
-                SummaryBar(
-                    state = notifSummaryState,
-                    typeFilter = typeFilter,
-                    onTypeFilterChange = onTypeFilterChange,
-                )
-                SecondaryTabRow(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.onBackground,
-                    modifier = TabRowHeight,
-                    selectedTabIndex = pagerState.currentPage,
-                ) {
-                    Tab(
-                        selected = pagerState.currentPage == 0,
-                        text = { Text(stringRes(Res.string.notification_tab_following)) },
-                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                    )
-                    NotificationEveryoneTab(
-                        selected = pagerState.currentPage == 1,
-                        onSelect = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
-                        accountViewModel = accountViewModel,
-                        nav = nav,
-                    )
+                val display = LocalDisplaySettings.current
+                val transparentTabs = display.modernFloatingBars || display.modernTranslucentBlur
+                FloatingTabBarPill {
+                    Column {
+                        SummaryBar(
+                            state = notifSummaryState,
+                            typeFilter = typeFilter,
+                            onTypeFilterChange = onTypeFilterChange,
+                            transparent = true,
+                        )
+                        SecondaryTabRow(
+                            containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            modifier = TabRowHeight,
+                            selectedTabIndex = pagerState.currentPage,
+                            divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
+                        ) {
+                            Tab(
+                                selected = pagerState.currentPage == 0,
+                                text = { Text(stringRes(Res.string.notification_tab_following)) },
+                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                            )
+                            NotificationEveryoneTab(
+                                selected = pagerState.currentPage == 1,
+                                onSelect = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
+                                accountViewModel = accountViewModel,
+                                nav = nav,
+                            )
+                        }
+                    }
                 }
             }
         },

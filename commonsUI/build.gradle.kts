@@ -170,6 +170,10 @@ kotlin {
                 // ViewModel decorator scopes each screen's ViewModels to its entry.
                 implementation(libs.jetbrains.navigation3.ui)
                 implementation(libs.jetbrains.lifecycle.viewmodel.navigation3)
+
+                // Frosted backdrop blur for modern chrome bars (Apache-2.0: Android, desktop, iOS).
+                implementation(libs.haze)
+                implementation(libs.haze.blur)
             }
         }
 

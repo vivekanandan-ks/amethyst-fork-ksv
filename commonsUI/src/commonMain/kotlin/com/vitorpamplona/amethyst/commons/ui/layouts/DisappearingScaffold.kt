@@ -64,10 +64,13 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.BackToTopState
 import com.vitorpamplona.amethyst.commons.ui.feeds.LocalBackToTop
 import com.vitorpamplona.amethyst.commons.ui.insets.rememberSafeImeInsets
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.LocalNativeBottomBar
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
-private enum class DisappearingSlot { Top, Bottom, Content, Fab }
+private enum class DisappearingSlot { Top, Bottom, Content, Fab, TopFade, BottomFade }
 
 private val FabEdgePadding = 16.dp
 
@@ -190,6 +193,10 @@ private fun ScaffoldLayout(
     val navBarInsets = WindowInsets.navigationBars
     // A platform-drawn bar (iOS's glass pill) floats, so the floating button sits beside it.
     val nativeBar = LocalNativeBottomBar.current
+    val display = LocalDisplaySettings.current
+    val floatingBars = display.modernFloatingBars
+    val useHaze = display.modernTranslucentBlur && !display.performanceMode
+    val hazeState = if (useHaze) rememberHazeState() else null
     val outerViewport = LocalZoomViewport.current
     val viewport = remember(state, outerViewport) { UncoveredContentViewport(state, outerViewport) }
     SubcomposeLayout(Modifier.onPlaced { viewport.coordinates = it }) { constraints ->
@@ -200,14 +207,18 @@ private fun ScaffoldLayout(
         val topPlaceable =
             topBar?.let { bar ->
                 subcompose(DisappearingSlot.Top) {
-                    Column(
-                        modifier =
-                            Modifier.graphicsLayer {
-                                translationY = state.topHeightOffset
-                            },
-                    ) {
-                        bar()
-                        HorizontalDivider(thickness = DividerThickness)
+                    CompositionLocalProvider(LocalChromeHazeState provides hazeState) {
+                        Column(
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    translationY = state.topHeightOffset
+                                },
+                        ) {
+                            bar()
+                            if (!floatingBars) {
+                                HorizontalDivider(thickness = DividerThickness)
+                            }
+                        }
                     }
                 }.firstOrNull()?.measure(looseConstraints)
             }
@@ -244,13 +255,15 @@ private fun ScaffoldLayout(
         val bottomPlaceable =
             bottomBar?.let { bar ->
                 subcompose(DisappearingSlot.Bottom) {
-                    Column(
-                        modifier =
-                            Modifier.graphicsLayer {
-                                translationY = -state.bottomHeightOffset
-                            },
-                    ) {
-                        bar()
+                    CompositionLocalProvider(LocalChromeHazeState provides hazeState) {
+                        Column(
+                            modifier =
+                                Modifier.graphicsLayer {
+                                    translationY = -state.bottomHeightOffset
+                                },
+                        ) {
+                            bar()
+                        }
                     }
                 }.firstOrNull()?.measure(bottomConstraints)
             }
@@ -283,22 +296,43 @@ private fun ScaffoldLayout(
 
         val contentPlaceable =
             subcompose(DisappearingSlot.Content) {
+                // Only content sits inside hazeSource; bars sit outside so they never capture themselves.
+                val contentModifier = if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier
                 CompositionLocalProvider(
                     LocalDisappearingScaffoldPadding provides contentPadding,
                     LocalDisappearingBarState provides state,
                     LocalZoomViewport provides viewport,
                     LocalBackToTop provides backToTop,
                 ) {
-                    mainContent(contentPadding)
+                    Box(modifier = contentModifier) {
+                        mainContent(contentPadding)
+                    }
                 }
             }.firstOrNull()?.measure(
                 Constraints.fixed(layoutWidth, layoutHeight),
             )
 
+        val topFadePlaceable =
+            if (floatingBars && topBar != null && !display.performanceMode) {
+                subcompose(DisappearingSlot.TopFade) { TopChromeFadeScrim() }
+                    .firstOrNull()?.measure(looseConstraints)
+            } else {
+                null
+            }
+        val bottomFadePlaceable =
+            if (floatingBars && bottomBar != null) {
+                subcompose(DisappearingSlot.BottomFade) { BottomNavBarProtectionScrim() }
+                    .firstOrNull()?.measure(looseConstraints)
+            } else {
+                null
+            }
+
         val fabEdgePx = FabEdgePadding.roundToPx()
 
         layout(layoutWidth, layoutHeight) {
             contentPlaceable?.place(0, 0)
+            topFadePlaceable?.place(0, 0)
+            bottomFadePlaceable?.let { it.place(0, layoutHeight - it.height) }
             topPlaceable?.place(0, 0)
             bottomPlaceable?.place(0, layoutHeight - bottomHeight)
             if (fabPlaceable != null) {

@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Εμφάνιση του αιωρούμενου κουμπιού με βέλος προς τα πάνω και δακτύλιο προόδου κύλισης</string>
     <string name="thread_pin_self_chain_enabled">Καρφίτσωμα αυτόνομων νημάτων του OP</string>
     <string name="thread_pin_self_chain_enabled_description">Διατήρηση των απαντήσεων συνέχειας του OP καρφιτσωμένων στην κορυφή του νήματος</string>
+    <string name="settings_section_modern">Μοντέρνο</string>
+    <string name="modern_floating_bars">Αιωρούμενες μπάρες</string>
+    <string name="modern_floating_bars_description">Αιώρηση της πάνω μπάρας, των καρτελών ροής και της κάτω μπάρας ως στρογγυλεμένα χάπια πάνω από τη ροή</string>
+    <string name="modern_translucent_blur">Διαφάνεια και θόλωμα</string>
+    <string name="modern_translucent_blur_description">Ημιδιαφανείς μπάρες πλοήγησης με παγωμένο θόλωμα όπου υποστηρίζεται</string>
 </resources>

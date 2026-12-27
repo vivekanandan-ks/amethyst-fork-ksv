@@ -14013,4 +14013,9 @@
     <string name="thread_fab_enabled_description">Pokazuj pływający przycisk ze strzałką w górę i pierścieniem postępu przewijania</string>
     <string name="thread_pin_self_chain_enabled">Przypinaj własne wątki OP</string>
     <string name="thread_pin_self_chain_enabled_description">Trzymaj kolejne odpowiedzi OP przypięte na górze wątku</string>
+    <string name="settings_section_modern">Nowoczesny</string>
+    <string name="modern_floating_bars">Pływające paski</string>
+    <string name="modern_floating_bars_description">Wyświetlaj górny pasek, karty kanału i dolny pasek jako zaokrąglone pigułki nad treścią</string>
+    <string name="modern_translucent_blur">Przezroczystość i rozmycie</string>
+    <string name="modern_translucent_blur_description">Uczyń paski nawigacji półprzezroczystymi z matowym rozmyciem tam, gdzie jest to obsługiwane</string>
 </resources>

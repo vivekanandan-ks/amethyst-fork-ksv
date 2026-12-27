@@ -113,6 +113,10 @@ import com.vitorpamplona.amethyst.commons.resources.font_family_serif_short
 import com.vitorpamplona.amethyst.commons.resources.font_family_system_short
 import com.vitorpamplona.amethyst.commons.resources.font_size
 import com.vitorpamplona.amethyst.commons.resources.font_size_description
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars_description
+import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur
+import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur_description
 import com.vitorpamplona.amethyst.commons.resources.language
 import com.vitorpamplona.amethyst.commons.resources.language_description
 import com.vitorpamplona.amethyst.commons.resources.language_system_default
@@ -126,6 +130,7 @@ import com.vitorpamplona.amethyst.commons.resources.note_layout_description
 import com.vitorpamplona.amethyst.commons.resources.settings_section_appearance
 import com.vitorpamplona.amethyst.commons.resources.settings_section_general
 import com.vitorpamplona.amethyst.commons.resources.settings_section_media
+import com.vitorpamplona.amethyst.commons.resources.settings_section_modern
 import com.vitorpamplona.amethyst.commons.resources.settings_section_threads
 import com.vitorpamplona.amethyst.commons.resources.theme
 import com.vitorpamplona.amethyst.commons.resources.theme_description
@@ -247,6 +252,8 @@ fun SettingsScreen(
             FontSizeTile(sharedPrefs)
         }
 
+        ModernSettingsSection(sharedPrefs)
+
         ThreadSettingsSection(sharedPrefs)
 
         SettingsSection(Res.string.settings_section_media) {
@@ -311,6 +318,30 @@ private fun BooleanSwitchTile(
         onClick = { toggle(!checked) },
     ) {
         Switch(checked = checked, onCheckedChange = toggle)
+    }
+}
+
+@Composable
+private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
+    val floatingBars by sharedPrefs.modernFloatingBars.collectAsState()
+    val translucentBlur by sharedPrefs.modernTranslucentBlur.collectAsState()
+
+    SettingsSection(Res.string.settings_section_modern) {
+        SettingsSwitchTile(
+            icon = MaterialSymbols.SplitscreenBottom,
+            title = Res.string.modern_floating_bars,
+            description = Res.string.modern_floating_bars_description,
+            checked = floatingBars,
+            onCheckedChange = { sharedPrefs.modernFloatingBars.tryEmit(it) },
+        )
+        SettingsDivider()
+        SettingsSwitchTile(
+            icon = MaterialSymbols.AutoAwesome,
+            title = Res.string.modern_translucent_blur,
+            description = Res.string.modern_translucent_blur_description,
+            checked = translucentBlur,
+            onCheckedChange = { sharedPrefs.modernTranslucentBlur.tryEmit(it) },
+        )
     }
 }
 

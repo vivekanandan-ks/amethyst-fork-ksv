@@ -12417,4 +12417,9 @@
     <string name="thread_fab_enabled_description">Tampilkan tombol panah atas mengambang dengan cincin progres gulir</string>
     <string name="thread_pin_self_chain_enabled">Sematkan utas mandiri OP</string>
     <string name="thread_pin_self_chain_enabled_description">Biarkan balasan lanjutan OP tetap tersemat di bagian atas utas</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Bilah mengambang</string>
+    <string name="modern_floating_bars_description">Tampilkan bilah atas, tab feed, dan bilah bawah sebagai pil membulat di atas feed</string>
+    <string name="modern_translucent_blur">Transparansi dan buram</string>
+    <string name="modern_translucent_blur_description">Buat bilah navigasi tembus pandang dengan efek buram buram bila didukung</string>
 </resources>

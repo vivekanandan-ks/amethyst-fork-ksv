@@ -12961,4 +12961,9 @@
     <string name="thread_fab_enabled_description">Mostra il pulsante mobile con freccia verso l'alto e anello di scorrimento</string>
     <string name="thread_pin_self_chain_enabled">Fissa i thread dell'OP</string>
     <string name="thread_pin_self_chain_enabled_description">Mantieni le risposte di continuazione dell'OP fissate in cima al thread</string>
+    <string name="settings_section_modern">Moderno</string>
+    <string name="modern_floating_bars">Barre fluttuanti</string>
+    <string name="modern_floating_bars_description">Mostra la barra superiore, le schede del feed e la barra inferiore come pillole arrotondate sopra il feed</string>
+    <string name="modern_translucent_blur">Trasparenza e sfocatura</string>
+    <string name="modern_translucent_blur_description">Rendi le barre di navigazione traslucide con sfocatura satinata dove supportato</string>
 </resources>

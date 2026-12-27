@@ -169,6 +169,22 @@ object AmethystSettings {
                 Route.Settings,
                 listOf("threads", "self", "unroll", "pin", "op"),
             ),
+            onOff(
+                "app.modern_floating_bars",
+                "Floating bars",
+                "Floats the top bar, feed tabs, and bottom bar as rounded pills above the feed.",
+                ui.modernFloatingBars,
+                Route.Settings,
+                listOf("modern", "floating", "pills", "bars", "navigation"),
+            ),
+            onOff(
+                "app.modern_translucent_blur",
+                "Transparency and blur",
+                "Makes navigation bars translucent with a frosted blur where supported.",
+                ui.modernTranslucentBlur,
+                Route.Settings,
+                listOf("modern", "blur", "frosted", "transparent", "translucent", "glass"),
+            ),
             choice(
                 "app.feature_set",
                 "Interface style",

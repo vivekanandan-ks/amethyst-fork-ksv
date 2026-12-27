@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Aylantirish jarayoni halqasiga ega suzuvchi yuqoriga strelka tugmasini koʻrsatish</string>
     <string name="thread_pin_self_chain_enabled">OP davomiy zanjirlarini mahkamlash</string>
     <string name="thread_pin_self_chain_enabled_description">OPning davomiy javoblarini mavzuning yuqorisida mahkamlab turish</string>
+    <string name="settings_section_modern">Zamonaviy</string>
+    <string name="modern_floating_bars">Suzuvchi panellar</string>
+    <string name="modern_floating_bars_description">Yuqori panel, lenta yorliqlari va pastki panelni lenta ustida yumaloq kapsula sifatida ko'rsatish</string>
+    <string name="modern_translucent_blur">Shaffoflik va xiralashtirish</string>
+    <string name="modern_translucent_blur_description">Qo'llab-quvvatlanadigan joylarda navigatsiya panellarini xira shaffof qilib ko'rsatish</string>
 </resources>

@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Lebegő felfelé nyíl gomb megjelenítése görgetésjelző gyűrűvel</string>
     <string name="thread_pin_self_chain_enabled">OP önálló szálainak rögzítése</string>
     <string name="thread_pin_self_chain_enabled_description">Az OP folytatólagos válaszainak rögzítése a szál tetején</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Lebegő sávok</string>
+    <string name="modern_floating_bars_description">A felső sáv, a hírfolyam lapjai és az alsó sáv lekerekített kapszulaként lebegnek a hírfolyam felett</string>
+    <string name="modern_translucent_blur">Átlátszóság és elmosás</string>
+    <string name="modern_translucent_blur_description">A navigációs sávok áttetszőek legyenek matt elmosással, ahol támogatott</string>
 </resources>

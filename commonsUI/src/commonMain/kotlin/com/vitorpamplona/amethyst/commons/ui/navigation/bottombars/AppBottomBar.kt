@@ -25,9 +25,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.BottomAppBarDefaults.windowInsets
 import androidx.compose.material3.DrawerValue
@@ -44,8 +46,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.browser.OmniboxInput
@@ -55,12 +59,17 @@ import com.vitorpamplona.amethyst.commons.model.navigation.BottomBarEntry
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.ui.insets.KeyboardState
 import com.vitorpamplona.amethyst.commons.ui.insets.keyboardAsState
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBottomBarGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.LocalTabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.host.canOpen
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
 import com.vitorpamplona.amethyst.commons.ui.platform.rememberNappletIconModel
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
 import com.vitorpamplona.amethyst.commons.ui.theme.HorzPadding
@@ -203,23 +212,40 @@ private fun RenderBottomMenu(
 ) {
     // Index favorites by id so resolving each Favorite entry is a map lookup, not a per-entry scan.
     val favoritesById = remember(favorites) { favorites.associateBy { it.id } }
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
 
-    Column(
-        modifier =
+    val outerModifier =
+        if (floating) {
             Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
                 .windowInsetsPadding(windowInsets)
                 .consumeWindowInsets(windowInsets)
-                .height(AppBottomBarHeight),
-    ) {
-        HorizontalDivider(
-            thickness = DividerThickness,
-        )
+                .padding(horizontal = FloatingBarEdgePadding)
+                .padding(bottom = FloatingBottomBarGap)
+                .modernChromeSurface(shape = FloatingTopPillShape)
+                .height(AppBottomBarHeight)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .let { if (translucent) it.modernChromeSurface(RectangleShape) else it.background(MaterialTheme.colorScheme.background) }
+                .windowInsetsPadding(windowInsets)
+                .consumeWindowInsets(windowInsets)
+                .height(AppBottomBarHeight)
+        }
+
+    Column(modifier = outerModifier) {
+        if (!floating) {
+            HorizontalDivider(
+                thickness = DividerThickness,
+            )
+        }
         NavigationBar(
             modifier = HorzPadding,
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (floating || translucent) Color.Transparent else MaterialTheme.colorScheme.background,
             tonalElevation = Size0dp,
+            windowInsets = if (floating) WindowInsets(0, 0, 0, 0) else windowInsets,
         ) {
             // Render in the user's saved order — built-ins, favorites and pinned groups interleaved.
             // Each entry resolves to a shared BottomBarSlot (route + icon), the same one the rail uses.

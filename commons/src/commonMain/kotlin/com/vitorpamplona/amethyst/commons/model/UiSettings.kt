@@ -98,7 +98,12 @@ data class UiSettings(
     val threadYouBadgeColor: ThreadLevelColor? = null,
     val threadOwnHighlightColor: ThreadLevelColor? = null,
     val threadFocusedPostColor: ThreadLevelColor? = null,
+    val modernFloatingBars: Boolean = DEFAULT_MODERN_FLOATING_BARS,
+    val modernTranslucentBlur: Boolean = DEFAULT_MODERN_TRANSLUCENT_BLUR,
 )
+
+const val DEFAULT_MODERN_FLOATING_BARS = false
+const val DEFAULT_MODERN_TRANSLUCENT_BLUR = false
 
 const val DEFAULT_THREAD_COLORS_ENABLED = true
 const val DEFAULT_THREAD_LINE_GAP_DP = 3

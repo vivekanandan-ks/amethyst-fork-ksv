@@ -15077,4 +15077,9 @@
     <string name="thread_fab_enabled_description">إظهار الزر العائم بسهم لأعلى مع حلقة تقدم التمرير</string>
     <string name="thread_pin_self_chain_enabled">تثبيت سلاسل OP الذاتية</string>
     <string name="thread_pin_self_chain_enabled_description">إبقاء ردود الاستكمال من OP مثبتة في أعلى الخيط</string>
+    <string name="settings_section_modern">عصري</string>
+    <string name="modern_floating_bars">أشرطة عائمة</string>
+    <string name="modern_floating_bars_description">إظهار الشريط العلوي وتبويبات الخلاصة والشريط السفلي ككبسولات مستديرة عائمة فوق المحتوى</string>
+    <string name="modern_translucent_blur">الشفافية والتمويه</string>
+    <string name="modern_translucent_blur_description">جعل أشرطة التنقل شبه شفافة مع تمويه ضبابي عند الدعم</string>
 </resources>

@@ -33,6 +33,8 @@ import com.vitorpamplona.amethyst.commons.model.AccentColorType
 import com.vitorpamplona.amethyst.commons.model.BooleanType
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.ConnectivityType
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_BARS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_TRANSLUCENT_BLUR
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_COLORS_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FAB_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FOCUSED_HIGHLIGHT_ENABLED
@@ -180,6 +182,8 @@ class UiSettingsStore(
         val UI_THREAD_YOU_BADGE_COLOR = stringPreferencesKey("ui.thread_you_badge_color")
         val UI_THREAD_OWN_HIGHLIGHT_COLOR = stringPreferencesKey("ui.thread_own_highlight_color")
         val UI_THREAD_FOCUSED_POST_COLOR = stringPreferencesKey("ui.thread_focused_post_color")
+        val UI_MODERN_FLOATING_BARS = booleanPreferencesKey("ui.modern_floating_bars")
+        val UI_MODERN_TRANSLUCENT_BLUR = booleanPreferencesKey("ui.modern_translucent_blur")
 
         private fun decodeOptionalThreadColor(raw: String?): ThreadLevelColor? = raw?.trim()?.let { name -> ThreadLevelColor.entries.firstOrNull { it.name == name } }
 
@@ -286,6 +290,8 @@ class UiSettingsStore(
                 threadYouBadgeColor = decodeOptionalThreadColor(preferences[UI_THREAD_YOU_BADGE_COLOR]),
                 threadOwnHighlightColor = decodeOptionalThreadColor(preferences[UI_THREAD_OWN_HIGHLIGHT_COLOR]),
                 threadFocusedPostColor = decodeOptionalThreadColor(preferences[UI_THREAD_FOCUSED_POST_COLOR]),
+                modernFloatingBars = preferences[UI_MODERN_FLOATING_BARS] ?: DEFAULT_MODERN_FLOATING_BARS,
+                modernTranslucentBlur = preferences[UI_MODERN_TRANSLUCENT_BLUR] ?: DEFAULT_MODERN_TRANSLUCENT_BLUR,
             )
         }
 
@@ -352,6 +358,8 @@ class UiSettingsStore(
             preferences.putOptionalThreadColor(UI_THREAD_YOU_BADGE_COLOR, sharedSettings.threadYouBadgeColor)
             preferences.putOptionalThreadColor(UI_THREAD_OWN_HIGHLIGHT_COLOR, sharedSettings.threadOwnHighlightColor)
             preferences.putOptionalThreadColor(UI_THREAD_FOCUSED_POST_COLOR, sharedSettings.threadFocusedPostColor)
+            preferences[UI_MODERN_FLOATING_BARS] = sharedSettings.modernFloatingBars
+            preferences[UI_MODERN_TRANSLUCENT_BLUR] = sharedSettings.modernTranslucentBlur
         }
 
         /**

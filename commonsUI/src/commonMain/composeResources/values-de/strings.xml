@@ -12988,4 +12988,9 @@
     <string name="thread_fab_enabled_description">Schwebende Pfeil-nach-oben-Schaltfläche mit Scroll-Fortschrittsring anzeigen</string>
     <string name="thread_pin_self_chain_enabled">Eigene OP-Fäden anheften</string>
     <string name="thread_pin_self_chain_enabled_description">Fortsetzungsantworten von OP oben im Faden angeheftet lassen</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Schwebende Leisten</string>
+    <string name="modern_floating_bars_description">Obere Leiste, Feed-Tabs und untere Leiste als abgerundete Pillen über dem Feed schweben lassen</string>
+    <string name="modern_translucent_blur">Transparenz und Unschärfe</string>
+    <string name="modern_translucent_blur_description">Navigationsleisten transparent mit mattierter Unschärfe darstellen, sofern unterstützt</string>
 </resources>

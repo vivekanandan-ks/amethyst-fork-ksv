@@ -119,6 +119,8 @@ class UiSettingsStoreTest {
             assertFalse(settings.dontShowPushNotificationSelector)
             assertFalse(settings.dontAskForNotificationPermissions)
             assertFalse(settings.dontShowOnchainPublicWarning)
+            assertFalse(settings.modernFloatingBars)
+            assertFalse(settings.modernTranslucentBlur)
         }
 
     /**
@@ -250,6 +252,8 @@ class UiSettingsStoreTest {
                     threadUnreadDotsEnabled = false,
                     threadFabEnabled = false,
                     threadPinSelfChainEnabled = false,
+                    modernFloatingBars = true,
+                    modernTranslucentBlur = true,
                 )
 
             store.save(settings)

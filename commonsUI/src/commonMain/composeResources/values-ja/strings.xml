@@ -12417,4 +12417,9 @@
     <string name="thread_fab_enabled_description">スクロール進捗リング付きの上向き矢印のフローティングボタンを表示します</string>
     <string name="thread_pin_self_chain_enabled">OPの連続投稿を固定</string>
     <string name="thread_pin_self_chain_enabled_description">OPの続きのリプライをスレッドの先頭に固定表示します</string>
+    <string name="settings_section_modern">モダン</string>
+    <string name="modern_floating_bars">フローティングバー</string>
+    <string name="modern_floating_bars_description">上部バー、フィードタブ、下部バーをフィード上に浮かぶ角丸ピルとして表示します</string>
+    <string name="modern_translucent_blur">透明とぼかし</string>
+    <string name="modern_translucent_blur_description">対応環境でナビゲーションバーをすりガラス風の半透明ぼかしにします</string>
 </resources>

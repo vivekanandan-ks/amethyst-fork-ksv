@@ -82,6 +82,8 @@ class UiSettingsFlow(
     val threadYouBadgeColor: MutableStateFlow<ThreadLevelColor?> = MutableStateFlow(null),
     val threadOwnHighlightColor: MutableStateFlow<ThreadLevelColor?> = MutableStateFlow(null),
     val threadFocusedPostColor: MutableStateFlow<ThreadLevelColor?> = MutableStateFlow(null),
+    val modernFloatingBars: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_FLOATING_BARS),
+    val modernTranslucentBlur: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_TRANSLUCENT_BLUR),
 ) {
     val listOfFlows: List<Flow<Any?>> =
         listOf<Flow<Any?>>(
@@ -139,6 +141,8 @@ class UiSettingsFlow(
             threadYouBadgeColor,
             threadOwnHighlightColor,
             threadFocusedPostColor,
+            modernFloatingBars,
+            modernTranslucentBlur,
         )
 
     // emits at every change in any of the propertyes.
@@ -200,6 +204,8 @@ class UiSettingsFlow(
                 flows[51] as ThreadLevelColor?,
                 flows[52] as ThreadLevelColor?,
                 flows[53] as ThreadLevelColor?,
+                flows[54] as Boolean,
+                flows[55] as Boolean,
             )
         }
 
@@ -259,6 +265,8 @@ class UiSettingsFlow(
             threadYouBadgeColor.value,
             threadOwnHighlightColor.value,
             threadFocusedPostColor.value,
+            modernFloatingBars.value,
+            modernTranslucentBlur.value,
         )
 
     fun update(torSettings: UiSettings): Boolean {
@@ -480,6 +488,14 @@ class UiSettingsFlow(
             threadFocusedPostColor.tryEmit(torSettings.threadFocusedPostColor)
             any = true
         }
+        if (modernFloatingBars.value != torSettings.modernFloatingBars) {
+            modernFloatingBars.tryEmit(torSettings.modernFloatingBars)
+            any = true
+        }
+        if (modernTranslucentBlur.value != torSettings.modernTranslucentBlur) {
+            modernTranslucentBlur.tryEmit(torSettings.modernTranslucentBlur)
+            any = true
+        }
 
         return any
     }
@@ -559,6 +575,8 @@ class UiSettingsFlow(
                 MutableStateFlow(uiSettings.threadYouBadgeColor),
                 MutableStateFlow(uiSettings.threadOwnHighlightColor),
                 MutableStateFlow(uiSettings.threadFocusedPostColor),
+                MutableStateFlow(uiSettings.modernFloatingBars),
+                MutableStateFlow(uiSettings.modernTranslucentBlur),
             )
     }
 }

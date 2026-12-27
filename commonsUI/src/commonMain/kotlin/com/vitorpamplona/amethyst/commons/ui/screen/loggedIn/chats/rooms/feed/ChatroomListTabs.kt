@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -40,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -60,8 +62,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.M3ActionSection
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardTabs
 import com.vitorpamplona.amethyst.commons.ui.feeds.ScrollStateKeys
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.zonedDrawerSwipeIfModal
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.rooms.feed.ChatroomListFeedView
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size40dp
@@ -119,48 +123,53 @@ fun MessagesTabHeader(
         if (pagerState.currentPage > lastTab) pagerState.scrollToPage(lastTab)
     }
 
-    Box(Modifier.fillMaxWidth()) {
-        // A primary row draws its indicator under the label only, not across the whole half of the
-        // screen, and the unselected tab steps back to the placeholder gray so the selection reads
-        // from the text itself instead of from a wide accent bar.
-        PrimaryTabRow(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            selectedTabIndex = pagerState.currentPage.coerceAtMost(lastTab),
-            // A third tab reaches the menu button at the end: keep its label clear of it.
-            modifier = if (tabs.size > 2) TabRowHeight.padding(end = Size40dp) else TabRowHeight,
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                Tab(
-                    selected = pagerState.currentPage == index,
-                    text = { Text(text = stringRes(tab.resource)) },
-                    selectedContentColor = MaterialTheme.colorScheme.onBackground,
-                    unselectedContentColor = MaterialTheme.colorScheme.placeholderText,
-                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+    val display = LocalDisplaySettings.current
+    val transparentTabs = display.modernFloatingBars || display.modernTranslucentBlur
+    FloatingTabBarPill {
+        Box(Modifier.fillMaxWidth()) {
+            // A primary row draws its indicator under the label only, not across the whole half of the
+            // screen, and the unselected tab steps back to the placeholder gray so the selection reads
+            // from the text itself instead of from a wide accent bar.
+            PrimaryTabRow(
+                containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                selectedTabIndex = pagerState.currentPage.coerceAtMost(lastTab),
+                // A third tab reaches the menu button at the end: keep its label clear of it.
+                modifier = if (tabs.size > 2) TabRowHeight.padding(end = Size40dp) else TabRowHeight,
+                divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    Tab(
+                        selected = pagerState.currentPage == index,
+                        text = { Text(text = stringRes(tab.resource)) },
+                        selectedContentColor = MaterialTheme.colorScheme.onBackground,
+                        unselectedContentColor = MaterialTheme.colorScheme.placeholderText,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                    )
+                }
+            }
+
+            IconButton(
+                modifier =
+                    Modifier
+                        .size(Size40dp)
+                        .align(Alignment.CenterEnd),
+                onClick = { moreActionsExpanded = true },
+            ) {
+                Icon(
+                    symbol = MaterialSymbols.MoreVert,
+                    contentDescription = stringRes(id = Res.string.more_options),
+                    tint = MaterialTheme.colorScheme.placeholderText,
                 )
             }
-        }
 
-        IconButton(
-            modifier =
-                Modifier
-                    .size(Size40dp)
-                    .align(Alignment.CenterEnd),
-            onClick = { moreActionsExpanded = true },
-        ) {
-            Icon(
-                symbol = MaterialSymbols.MoreVert,
-                contentDescription = stringRes(id = Res.string.more_options),
-                tint = MaterialTheme.colorScheme.placeholderText,
-            )
-        }
-
-        if (moreActionsExpanded) {
-            MessagesMarkAsReadDialog(
-                onDismiss = { moreActionsExpanded = false },
-                onMarkKnownAsRead = onMarkKnownAsRead,
-                onMarkNewAsRead = onMarkNewAsRead,
-            )
+            if (moreActionsExpanded) {
+                MessagesMarkAsReadDialog(
+                    onDismiss = { moreActionsExpanded = false },
+                    onMarkKnownAsRead = onMarkKnownAsRead,
+                    onMarkNewAsRead = onMarkNewAsRead,
+                )
+            }
         }
     }
 }

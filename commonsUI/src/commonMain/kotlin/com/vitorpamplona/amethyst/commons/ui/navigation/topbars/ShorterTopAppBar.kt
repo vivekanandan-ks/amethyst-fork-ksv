@@ -20,8 +20,11 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.navigation.topbars
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
@@ -29,9 +32,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarTopGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.layouts.windowDragRegion
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 
 val TopBarSize = 50.dp
 
@@ -46,13 +56,65 @@ fun ShorterTopAppBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     scrollBehavior: TopAppBarScrollBehavior? = null,
-) = TopAppBar(
-    title,
-    modifier.windowDragRegion(maxTop = 48.dp),
-    navigationIcon,
-    actions,
-    expandedHeight,
-    windowInsets,
-    colors,
-    scrollBehavior,
-)
+) {
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+
+    if (!floating && !translucent) {
+        TopAppBar(
+            title,
+            modifier.windowDragRegion(maxTop = 48.dp),
+            navigationIcon,
+            actions,
+            expandedHeight,
+            windowInsets,
+            colors,
+            scrollBehavior,
+        )
+        return
+    }
+
+    val transparentColors =
+        colors.copy(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        )
+
+    if (floating) {
+        // Keep status-bar inset and macOS drag region outside the rounded pill.
+        Box(
+            modifier =
+                modifier
+                    .windowDragRegion(maxTop = 48.dp)
+                    .windowInsetsPadding(windowInsets)
+                    .padding(horizontal = FloatingBarEdgePadding)
+                    .padding(top = FloatingBarTopGap),
+        ) {
+            TopAppBar(
+                title = title,
+                modifier = Modifier.modernChromeSurface(shape = FloatingTopPillShape),
+                navigationIcon = navigationIcon,
+                actions = actions,
+                expandedHeight = expandedHeight,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                colors = transparentColors,
+                scrollBehavior = scrollBehavior,
+            )
+        }
+    } else {
+        TopAppBar(
+            title = title,
+            modifier =
+                modifier
+                    .windowDragRegion(maxTop = 48.dp)
+                    .modernChromeSurface(shape = RectangleShape),
+            navigationIcon = navigationIcon,
+            actions = actions,
+            expandedHeight = expandedHeight,
+            windowInsets = windowInsets,
+            colors = transparentColors,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+}

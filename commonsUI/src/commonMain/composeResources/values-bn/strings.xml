@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">স্ক্রল অগ্রগতি রিংসহ ভাসমান উপরের-তীর বোতাম দেখান</string>
     <string name="thread_pin_self_chain_enabled">OP-এর নিজস্ব থ্রেড পিন করুন</string>
     <string name="thread_pin_self_chain_enabled_description">OP-এর ধারাবাহিক প্রতিউত্তর থ্রেডের শীর্ষে পিন করে রাখুন</string>
+    <string name="settings_section_modern">আধুনিক</string>
+    <string name="modern_floating_bars">ভাসমান বার</string>
+    <string name="modern_floating_bars_description">উপরের বার, ফিড ট্যাব এবং নিচের বার ফিডের উপরে গোলাকার পিল হিসেবে ভাসিয়ে দেখান</string>
+    <string name="modern_translucent_blur">স্বচ্ছতা ও ব্লার</string>
+    <string name="modern_translucent_blur_description">সমর্থিত হলে নেভিগেশন বারগুলোকে আংশিক স্বচ্ছ ও ফ্রস্টেড ব্লার করুন</string>
 </resources>

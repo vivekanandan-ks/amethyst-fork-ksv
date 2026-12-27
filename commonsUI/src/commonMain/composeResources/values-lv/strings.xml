@@ -13478,4 +13478,9 @@
     <string name="thread_fab_enabled_description">Rādīt peldošo augšup vērstās bultas pogu ar ritināšanas progresa gredzenu</string>
     <string name="thread_pin_self_chain_enabled">Piespraust OP pašdiskusijas</string>
     <string name="thread_pin_self_chain_enabled_description">Turēt OP turpinājuma atbildes piespraustas diskusijas augšdaļā</string>
+    <string name="settings_section_modern">Moderns</string>
+    <string name="modern_floating_bars">Peldošās joslas</string>
+    <string name="modern_floating_bars_description">Rādīt augšējo joslu, plūsmas cilnes un apakšējo joslu kā noapaļotas tabletes virs plūsmas</string>
+    <string name="modern_translucent_blur">Caurspīdīgums un izplūdums</string>
+    <string name="modern_translucent_blur_description">Padarīt navigācijas joslas puscaurspīdīgas ar matētu izplūdumu, ja tas tiek atbalstīts</string>
 </resources>

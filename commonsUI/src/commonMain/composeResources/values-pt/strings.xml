@@ -12959,4 +12959,9 @@
     <string name="thread_fab_enabled_description">Mostrar o botão flutuante com seta para cima e anel de progresso de rolagem</string>
     <string name="thread_pin_self_chain_enabled">Fixar autotópicos do OP</string>
     <string name="thread_pin_self_chain_enabled_description">Manter as respostas de continuação do OP fixadas no topo do tópico</string>
+    <string name="settings_section_modern">Moderno</string>
+    <string name="modern_floating_bars">Barras flutuantes</string>
+    <string name="modern_floating_bars_description">Exibir a barra superior, abas do feed e barra inferior como pílulas arredondadas sobre o feed</string>
+    <string name="modern_translucent_blur">Transparência e desfoque</string>
+    <string name="modern_translucent_blur_description">Tornar as barras de navegação translúcidas com desfoque fosco onde houver suporte</string>
 </resources>

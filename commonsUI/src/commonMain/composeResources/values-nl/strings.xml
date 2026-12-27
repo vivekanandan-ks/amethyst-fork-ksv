@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Toon de zwevende knop met pijl omhoog en een scrollvoortgangsring</string>
     <string name="thread_pin_self_chain_enabled">Zelf-discussies van OP vastzetten</string>
     <string name="thread_pin_self_chain_enabled_description">Houd de vervolgantwoorden van OP vastgezet bovenaan de discussie</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Zwevende balken</string>
+    <string name="modern_floating_bars_description">Toon de bovenbalk, feedtabbladen en onderbalk als afgeronde pillen boven de feed</string>
+    <string name="modern_translucent_blur">Transparantie en vervaging</string>
+    <string name="modern_translucent_blur_description">Maak navigatiebalken doorschijnend met matte vervaging waar ondersteund</string>
 </resources>

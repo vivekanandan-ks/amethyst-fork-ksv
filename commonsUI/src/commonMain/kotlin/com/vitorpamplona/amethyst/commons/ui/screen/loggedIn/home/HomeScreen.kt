@@ -55,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +90,7 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverPagerState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
 import com.vitorpamplona.amethyst.commons.ui.layouts.rememberFeedContentPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.FabBottomBarPadded
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
@@ -96,6 +98,7 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.navs.zonedDrawerSwipeIfM
 import com.vitorpamplona.amethyst.commons.ui.note.NoteCompose
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.backups.BackupConflictCards
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.geohash.NewGeoPostButton
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.hashtag.NewHashtagPostButton
@@ -255,19 +258,24 @@ private fun HomePages(
                     // tab can leave currentPage > tabs.lastIndex for a frame, which
                     // crashes Material3's TabIndicatorOffsetNode.
                     val selectedTab = pagerState.currentPage.coerceIn(0, tabs.lastIndex)
-                    SecondaryTabRow(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                        modifier = TabRowHeight,
-                        selectedTabIndex = selectedTab,
-                    ) {
-                        val coroutineScope = rememberCoroutineScope()
-                        tabs.forEachIndexed { index, tab ->
-                            Tab(
-                                selected = selectedTab == index,
-                                text = { Text(text = stringRes(tab.resource)) },
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                            )
+                    val display = LocalDisplaySettings.current
+                    val transparentTabs = display.modernFloatingBars || display.modernTranslucentBlur
+                    FloatingTabBarPill {
+                        SecondaryTabRow(
+                            containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            modifier = TabRowHeight,
+                            selectedTabIndex = selectedTab,
+                            divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
+                        ) {
+                            val coroutineScope = rememberCoroutineScope()
+                            tabs.forEachIndexed { index, tab ->
+                                Tab(
+                                    selected = selectedTab == index,
+                                    text = { Text(text = stringRes(tab.resource)) },
+                                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                )
+                            }
                         }
                     }
                 }

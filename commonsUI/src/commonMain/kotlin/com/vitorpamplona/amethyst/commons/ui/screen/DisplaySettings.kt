@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_BARS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_TRANSLUCENT_BLUR
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_COLORS_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FAB_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FOCUSED_HIGHLIGHT_ENABLED
@@ -105,6 +107,10 @@ data class DisplaySettings(
     val threadYouBadgeColor: ThreadLevelColor? = null,
     val threadOwnHighlightColor: ThreadLevelColor? = null,
     val threadFocusedPostColor: ThreadLevelColor? = null,
+    /** Float top bars, secondary tab bars, and the bottom bar as rounded pills above the feed. */
+    val modernFloatingBars: Boolean = DEFAULT_MODERN_FLOATING_BARS,
+    /** Make navigation bars translucent with a frosted blur where supported (disabled in performance mode). */
+    val modernTranslucentBlur: Boolean = DEFAULT_MODERN_TRANSLUCENT_BLUR,
 ) {
     /** Robohash fallbacks are skipped in performance mode (a plain face icon instead). */
     val loadRobohash: Boolean get() = !performanceMode
@@ -184,6 +190,8 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
     val threadYouBadgeColor by settings.uiSettingsFlow.threadYouBadgeColor.collectAsStateWithLifecycle()
     val threadOwnHighlightColor by settings.uiSettingsFlow.threadOwnHighlightColor.collectAsStateWithLifecycle()
     val threadFocusedPostColor by settings.uiSettingsFlow.threadFocusedPostColor.collectAsStateWithLifecycle()
+    val modernFloatingBars by settings.uiSettingsFlow.modernFloatingBars.collectAsStateWithLifecycle()
+    val modernTranslucentBlur by settings.uiSettingsFlow.modernTranslucentBlur.collectAsStateWithLifecycle()
 
     return remember(
         showProfilePictures,
@@ -207,6 +215,8 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
         threadYouBadgeColor,
         threadOwnHighlightColor,
         threadFocusedPostColor,
+        modernFloatingBars,
+        modernTranslucentBlur,
     ) {
         DisplaySettings(
             showProfilePictures = showProfilePictures,
@@ -231,6 +241,8 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
             threadYouBadgeColor = threadYouBadgeColor,
             threadOwnHighlightColor = threadOwnHighlightColor,
             threadFocusedPostColor = threadFocusedPostColor,
+            modernFloatingBars = modernFloatingBars,
+            modernTranslucentBlur = modernTranslucentBlur,
         )
     }
 }

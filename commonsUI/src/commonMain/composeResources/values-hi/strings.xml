@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">स्क्रॉल प्रगति रिंग के साथ फ़्लोटिंग ऊपर-तीर बटन दिखाएँ</string>
     <string name="thread_pin_self_chain_enabled">OP के स्वयं-थ्रेड पिन करें</string>
     <string name="thread_pin_self_chain_enabled_description">OP के आगे के जवाबों को थ्रेड के शीर्ष पर पिन रखें</string>
+    <string name="settings_section_modern">आधुनिक</string>
+    <string name="modern_floating_bars">फ़्लोटिंग बार</string>
+    <string name="modern_floating_bars_description">ऊपरी बार, फ़ीड टैब और निचली बार को फ़ीड के ऊपर गोल पिल के रूप में तैरता दिखाएं</string>
+    <string name="modern_translucent_blur">पारदर्शिता और ब्लर</string>
+    <string name="modern_translucent_blur_description">समर्थन होने पर नेविगेशन बार को पारदर्शी और फ़्रॉस्टेड ब्लर के साथ दिखाएं</string>
 </resources>

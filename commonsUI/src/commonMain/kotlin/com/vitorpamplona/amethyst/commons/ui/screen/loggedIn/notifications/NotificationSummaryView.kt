@@ -168,13 +168,14 @@ fun SummaryBar(
     state: NotificationSummaryState,
     typeFilter: NotificationTypeFilter = NotificationTypeFilter.ALL,
     onTypeFilterChange: ((NotificationTypeFilter) -> Unit)? = null,
+    transparent: Boolean = false,
 ) {
     // Saved, so the chart stays open when the panel is folded and shown again, or popped out.
     var showChart by rememberSaveable { mutableStateOf(false) }
 
-    // Opaque background: DisappearingScaffold layers feed content under the topBar
-    // on scroll, and SummaryBar otherwise has no container of its own.
-    Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+    // Opaque background by default: DisappearingScaffold layers feed content under the topBar
+    // on scroll; callers that wrap SummaryBar in a chrome pill pass transparent = true.
+    Column(modifier = if (transparent) Modifier else Modifier.background(MaterialTheme.colorScheme.background)) {
         UserReactionsRow(
             model = state,
             showChart = showChart,

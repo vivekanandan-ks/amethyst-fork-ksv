@@ -13091,4 +13091,9 @@
     <string name="thread_fab_enabled_description">Show the floating up-arrow button with a scroll progress ring</string>
     <string name="thread_pin_self_chain_enabled">Pin OP self-threads</string>
     <string name="thread_pin_self_chain_enabled_description">Keep OP’s continuation replies pinned at the top of the thread</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Floating bars</string>
+    <string name="modern_floating_bars_description">Float the top bar, feed tabs, and bottom bar as rounded pills above the feed</string>
+    <string name="modern_translucent_blur">Transparency and blur</string>
+    <string name="modern_translucent_blur_description">Make navigation bars translucent with a frosted blur where supported</string>
 </resources>

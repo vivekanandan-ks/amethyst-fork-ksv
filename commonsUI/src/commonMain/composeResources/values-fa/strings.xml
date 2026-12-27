@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">نمایش دکمه شناور پیکان رو به بالا همراه با حلقه پیشرفت پیمایش</string>
     <string name="thread_pin_self_chain_enabled">سنجاق کردن خودرشته‌های OP</string>
     <string name="thread_pin_self_chain_enabled_description">نگه‌داشتن پاسخ‌های ادامه‌دار OP به صورت سنجاق‌شده در بالای رشته</string>
+    <string name="settings_section_modern">مدرن</string>
+    <string name="modern_floating_bars">نوارهای شناور</string>
+    <string name="modern_floating_bars_description">نوار بالا، زبانه‌های فید و نوار پایین را به‌صورت قرص‌های گرد و شناور روی فید نمایش دهید</string>
+    <string name="modern_translucent_blur">شفافیت و محوشدگی</string>
+    <string name="modern_translucent_blur_description">نوارهای پیمایش را در صورت پشتیبانی نیمه‌شفاف و دارای محوشدگی مات کنید</string>
 </resources>

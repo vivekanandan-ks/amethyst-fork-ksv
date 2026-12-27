@@ -12868,4 +12868,9 @@
     <string name="thread_fab_enabled_description">Hiển thị nút mũi tên lên nổi kèm vòng tiến trình cuộn</string>
     <string name="thread_pin_self_chain_enabled">Ghim chuỗi tự trả lời của OP</string>
     <string name="thread_pin_self_chain_enabled_description">Giữ các trả lời nối tiếp của OP được ghim ở đầu luồng</string>
+    <string name="settings_section_modern">Hiện đại</string>
+    <string name="modern_floating_bars">Thanh nổi</string>
+    <string name="modern_floating_bars_description">Hiển thị thanh trên, tab bảng tin và thanh dưới dạng viên thuốc bo tròn nổi phía trên nội dung</string>
+    <string name="modern_translucent_blur">Trong suốt và làm mờ</string>
+    <string name="modern_translucent_blur_description">Làm mờ kính và trong suốt các thanh điều hướng ở nơi được hỗ trợ</string>
 </resources>

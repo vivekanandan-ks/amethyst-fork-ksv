@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">உருட்டல் முன்னேற்ற வளையத்துடன் கூடிய மிதக்கும் மேல்-அம்பு பொத்தானைக் காட்டு</string>
     <string name="thread_pin_self_chain_enabled">OP சுய இழைகளைப் பொருத்து</string>
     <string name="thread_pin_self_chain_enabled_description">OP-இன் தொடர் பதில்களை இழையின் மேலே பொருத்தி வை</string>
+    <string name="settings_section_modern">நவீனம்</string>
+    <string name="modern_floating_bars">மிதக்கும் பட்டைகள்</string>
+    <string name="modern_floating_bars_description">மேல் பட்டை, ஊட்டத் தாவல்கள் மற்றும் கீழ் பட்டையை ஊட்டத்தின் மேல் வட்டமான மாத்திரைகள் போல் மிதக்க விடவும்</string>
+    <string name="modern_translucent_blur">வெளிப்படைத்தன்மை மற்றும் மங்கல்</string>
+    <string name="modern_translucent_blur_description">ஆதரிக்கப்படும் இடங்களில் வழிசெலுத்தல் பட்டைகளை மங்கலான ஒளிபுகு வடிவில் காட்டவும்</string>
 </resources>

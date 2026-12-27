@@ -13481,4 +13481,9 @@
     <string name="thread_fab_enabled_description">Prikaži plutajuće dugme sa strelicom nagore i prstenom napretka skrolovanja</string>
     <string name="thread_pin_self_chain_enabled">Zakači OP samoniti</string>
     <string name="thread_pin_self_chain_enabled_description">Zadrži OP nastavke zakačene na vrhu niti</string>
+    <string name="settings_section_modern">Модерно</string>
+    <string name="modern_floating_bars">Плутајуће траке</string>
+    <string name="modern_floating_bars_description">Прикажи горњу траку, картице фида и доњу траку као заобљене капсуле изнад фида</string>
+    <string name="modern_translucent_blur">Провидност и замућење</string>
+    <string name="modern_translucent_blur_description">Учини траке за навигацију полупровидним са мат замућењем где је подржано</string>
 </resources>

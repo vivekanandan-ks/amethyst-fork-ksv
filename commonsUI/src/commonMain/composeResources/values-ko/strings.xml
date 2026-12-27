@@ -12417,4 +12417,9 @@
     <string name="thread_fab_enabled_description">스크롤 진행률 링이 있는 플로팅 위쪽 화살표 버튼을 표시합니다</string>
     <string name="thread_pin_self_chain_enabled">OP 셀프 스레드 고정</string>
     <string name="thread_pin_self_chain_enabled_description">OP의 연속 답글을 스레드 상단에 고정합니다</string>
+    <string name="settings_section_modern">모던</string>
+    <string name="modern_floating_bars">플로팅 바</string>
+    <string name="modern_floating_bars_description">상단 바, 피드 탭, 하단 바를 피드 위의 둥근 알약 형태로 띄웁니다</string>
+    <string name="modern_translucent_blur">투명 및 흐림</string>
+    <string name="modern_translucent_blur_description">지원되는 환경에서 내비게이션 바를 반투명한 흐림 효과로 표시합니다</string>
 </resources>

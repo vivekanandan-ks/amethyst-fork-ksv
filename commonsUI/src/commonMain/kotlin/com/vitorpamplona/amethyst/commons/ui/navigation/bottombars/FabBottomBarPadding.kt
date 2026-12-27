@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBottomBarGap
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 
 /**
  * Reserves the visual space the `AppBottomBar` occupies on root tab entries so a
@@ -43,7 +45,8 @@ val FABPaddingFromBottom = 30.dp
 fun Modifier.fabBottomBarPadding(nav: INav): Modifier =
     if (!nav.showsBottomBar() || LocalScreenLayout.current.isLargeScreen) {
         // In-app pushes hide the bar on phones; large screens never render it at all.
-        padding(bottom = FABPaddingFromBottom)
+        val extra = if (LocalDisplaySettings.current.modernFloatingBars) FloatingBottomBarGap else 0.dp
+        padding(bottom = FABPaddingFromBottom + extra)
     } else {
         this
     }

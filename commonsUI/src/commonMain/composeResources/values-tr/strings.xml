@@ -12949,4 +12949,9 @@
     <string name="thread_fab_enabled_description">Kaydırma ilerleme halkalı yüzen yukarı ok düğmesini göster</string>
     <string name="thread_pin_self_chain_enabled">OP devam dizilerini sabitle</string>
     <string name="thread_pin_self_chain_enabled_description">OP'nin devam yanıtlarını konunun üstünde sabit tut</string>
+    <string name="settings_section_modern">Modern</string>
+    <string name="modern_floating_bars">Kayan çubuklar</string>
+    <string name="modern_floating_bars_description">Üst çubuğu, akış sekmelerini ve alt çubuğu akışın üzerinde yuvarlatılmış kapsüller olarak göster</string>
+    <string name="modern_translucent_blur">Saydamlık ve bulanıklık</string>
+    <string name="modern_translucent_blur_description">Desteklenen yerlerde gezinme çubuklarını buzlu bulanıklıkla yarı saydam yap</string>
 </resources>

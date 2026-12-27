@@ -12961,4 +12961,9 @@
     <string name="thread_fab_enabled_description">Afficher le bouton flottant flèche vers le haut avec un anneau de progression du défilement</string>
     <string name="thread_pin_self_chain_enabled">Épingler les auto-fils de l'OP</string>
     <string name="thread_pin_self_chain_enabled_description">Garder les réponses de continuation de l'OP épinglées en haut du fil</string>
+    <string name="settings_section_modern">Moderne</string>
+    <string name="modern_floating_bars">Barres flottantes</string>
+    <string name="modern_floating_bars_description">Afficher la barre supérieure, les onglets du fil et la barre inférieure en pilules arrondies au-dessus du fil</string>
+    <string name="modern_translucent_blur">Transparence et flou</string>
+    <string name="modern_translucent_blur_description">Rendre les barres de navigation translucides avec un flou dépoli lorsqu'il est pris en charge</string>
 </resources>
