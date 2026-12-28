@@ -12964,4 +12964,14 @@
     <string name="modern_floating_bars_description">Exibir a barra superior, abas do feed e barra inferior como pílulas arredondadas sobre o feed</string>
     <string name="modern_translucent_blur">Transparência e desfoque</string>
     <string name="modern_translucent_blur_description">Tornar as barras de navegação translúcidas com desfoque fosco onde houver suporte</string>
+    <string name="modern_ui_enabled">Interface moderna</string>
+    <string name="modern_ui_enabled_description">Chave principal para barras flutuantes, desfoque fosco, avisos em pílula e abas animadas</string>
+    <string name="modern_floating_toasts">Avisos em pílula flutuantes</string>
+    <string name="modern_floating_toasts_description">Mostrar avisos informativos como faixas compactas translúcidas em vez de diálogos</string>
+    <string name="modern_animated_tabs">Abas e selos animadas</string>
+    <string name="modern_animated_tabs_description">Adicionar um indicador suave em cápsula nas abas e animação de mola nos pontos não lidos da barra inferior</string>
+    <string name="modern_show_post_reactions">Reações integradas nas publicações</string>
+    <string name="modern_show_post_reactions_description">Exibir pílulas de emoji de reação diretamente acima da linha de ações de cada publicação</string>
+    <string name="quick_action_quote_text">Citar texto</string>
+    <string name="quote_select_text_hint">Selecione o texto para citar</string>
 </resources>

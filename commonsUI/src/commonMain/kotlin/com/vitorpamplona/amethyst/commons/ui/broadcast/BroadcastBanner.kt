@@ -62,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -106,9 +107,11 @@ import com.vitorpamplona.amethyst.commons.service.pow.PoWRateEstimate
 import com.vitorpamplona.amethyst.commons.service.pow.formatHashRate
 import com.vitorpamplona.amethyst.commons.service.pow.powKindLabelRes
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.pluralStringRes
 import com.vitorpamplona.amethyst.commons.ui.pow.deviceRate
 import com.vitorpamplona.amethyst.commons.ui.pow.formatTimeLeft
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.ThemeComparisonColumn
 import com.vitorpamplona.amethyst.commons.ui.theme.allGoodColor
@@ -156,15 +159,20 @@ fun BroadcastBanner(
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(150)),
         modifier = modifier,
     ) {
+        val display = LocalDisplaySettings.current
+        val modern = display.modernFloatingBars || display.modernTranslucentBlur
+        val bannerShape = RoundedCornerShape(20.dp)
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 3.dp,
-            shadowElevation = 6.dp,
-            shape = RoundedCornerShape(20.dp),
+            color = if (modern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = if (modern) 0.dp else 3.dp,
+            shadowElevation = if (modern) 0.dp else 6.dp,
+            shape = bannerShape,
             // Tappable only for what a tap opens (the posts' details): a print's own row opens The Observer.
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .let { if (modern) it.modernChromeSurface(shape = bannerShape, isSecondaryPill = true, keepShape = true) else it }
                     .then(if (broadcasts.isNotEmpty()) Modifier.clickable(onClick = onTap) else Modifier),
         ) {
             Column(

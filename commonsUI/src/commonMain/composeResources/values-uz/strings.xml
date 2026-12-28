@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Yuqori panel, lenta yorliqlari va pastki panelni lenta ustida yumaloq kapsula sifatida ko'rsatish</string>
     <string name="modern_translucent_blur">Shaffoflik va xiralashtirish</string>
     <string name="modern_translucent_blur_description">Qo'llab-quvvatlanadigan joylarda navigatsiya panellarini xira shaffof qilib ko'rsatish</string>
+    <string name="modern_ui_enabled">Zamonaviy interfeys</string>
+    <string name="modern_ui_enabled_description">Suzuvchi panellar, xira shisha, kapsula xabarlar va animatsiyali yorliqlar uchun asosiy tugma</string>
+    <string name="modern_floating_toasts">Suzuvchi kapsula xabarlar</string>
+    <string name="modern_floating_toasts_description">Ma'lumot beruvchi xabarlarni dialog oynasi o'rniga ixcham yarim shaffof kapsula ko'rinishida ko'rsatish</string>
+    <string name="modern_animated_tabs">Animatsiyali yorliqlar va nishonlar</string>
+    <string name="modern_animated_tabs_description">Yorliqlarga yumshoq kapsula ko'rsatkichi va pastki paneldagi o'qilmagan nuqtalarga prujinali animatsiya qo'shish</string>
+    <string name="modern_show_post_reactions">Post ichidagi reaksiyalar</string>
+    <string name="modern_show_post_reactions_description">Har bir postning amal satri ustida reaksiya emoji tugmalarini ko'rsatish</string>
+    <string name="quick_action_quote_text">Matndan iqtibos</string>
+    <string name="quote_select_text_hint">Iqtibos uchun matnni tanlang</string>
 </resources>

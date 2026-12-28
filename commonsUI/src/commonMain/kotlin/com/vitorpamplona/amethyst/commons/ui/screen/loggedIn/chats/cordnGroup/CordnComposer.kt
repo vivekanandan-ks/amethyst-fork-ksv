@@ -60,9 +60,11 @@ import com.vitorpamplona.amethyst.commons.ui.actions.uploads.VoiceMessagePreview
 import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.note.creators.emojiSuggestions.WatchAndLoadMyEmojiList
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.UserSuggestionState
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.text.MentionPreservingInputTransformation
 import com.vitorpamplona.amethyst.commons.ui.text.currentWord
@@ -212,6 +214,8 @@ fun CordnComposer(
             modifier = SuggestionListDefaultHeightChat,
         )
 
+        val display = LocalDisplaySettings.current
+        val modernField = display.modernFloatingBars || display.modernTranslucentBlur
         ThinPaddingTextField(
             state = draftState,
             onTextChanged = {
@@ -245,7 +249,10 @@ fun CordnComposer(
             onContentReceived = onAttach,
             inputTransformation = MentionPreservingInputTransformation,
             outputTransformation = rememberUrlUserTagOutputTransformation(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             shape = EditFieldBorder,
             placeholder = {
                 Text(
@@ -304,10 +311,19 @@ fun CordnComposer(
                 }
             },
             colors =
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
+                if (modernField) {
+                    TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                } else {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                },
         )
     }
 }

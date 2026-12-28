@@ -84,6 +84,10 @@ class UiSettingsFlow(
     val threadFocusedPostColor: MutableStateFlow<ThreadLevelColor?> = MutableStateFlow(null),
     val modernFloatingBars: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_FLOATING_BARS),
     val modernTranslucentBlur: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_TRANSLUCENT_BLUR),
+    val modernUiEnabled: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_UI_ENABLED),
+    val modernFloatingToasts: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_FLOATING_TOASTS),
+    val modernAnimatedTabs: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_ANIMATED_TABS),
+    val modernShowPostReactions: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_SHOW_POST_REACTIONS),
 ) {
     val listOfFlows: List<Flow<Any?>> =
         listOf<Flow<Any?>>(
@@ -143,6 +147,10 @@ class UiSettingsFlow(
             threadFocusedPostColor,
             modernFloatingBars,
             modernTranslucentBlur,
+            modernUiEnabled,
+            modernFloatingToasts,
+            modernAnimatedTabs,
+            modernShowPostReactions,
         )
 
     // emits at every change in any of the propertyes.
@@ -206,6 +214,10 @@ class UiSettingsFlow(
                 flows[53] as ThreadLevelColor?,
                 flows[54] as Boolean,
                 flows[55] as Boolean,
+                flows[56] as Boolean,
+                flows[57] as Boolean,
+                flows[58] as Boolean,
+                flows[59] as Boolean,
             )
         }
 
@@ -267,6 +279,10 @@ class UiSettingsFlow(
             threadFocusedPostColor.value,
             modernFloatingBars.value,
             modernTranslucentBlur.value,
+            modernUiEnabled.value,
+            modernFloatingToasts.value,
+            modernAnimatedTabs.value,
+            modernShowPostReactions.value,
         )
 
     fun update(torSettings: UiSettings): Boolean {
@@ -496,6 +512,22 @@ class UiSettingsFlow(
             modernTranslucentBlur.tryEmit(torSettings.modernTranslucentBlur)
             any = true
         }
+        if (modernUiEnabled.value != torSettings.modernUiEnabled) {
+            modernUiEnabled.tryEmit(torSettings.modernUiEnabled)
+            any = true
+        }
+        if (modernFloatingToasts.value != torSettings.modernFloatingToasts) {
+            modernFloatingToasts.tryEmit(torSettings.modernFloatingToasts)
+            any = true
+        }
+        if (modernAnimatedTabs.value != torSettings.modernAnimatedTabs) {
+            modernAnimatedTabs.tryEmit(torSettings.modernAnimatedTabs)
+            any = true
+        }
+        if (modernShowPostReactions.value != torSettings.modernShowPostReactions) {
+            modernShowPostReactions.tryEmit(torSettings.modernShowPostReactions)
+            any = true
+        }
 
         return any
     }
@@ -577,6 +609,10 @@ class UiSettingsFlow(
                 MutableStateFlow(uiSettings.threadFocusedPostColor),
                 MutableStateFlow(uiSettings.modernFloatingBars),
                 MutableStateFlow(uiSettings.modernTranslucentBlur),
+                MutableStateFlow(uiSettings.modernUiEnabled),
+                MutableStateFlow(uiSettings.modernFloatingToasts),
+                MutableStateFlow(uiSettings.modernAnimatedTabs),
+                MutableStateFlow(uiSettings.modernShowPostReactions),
             )
     }
 }

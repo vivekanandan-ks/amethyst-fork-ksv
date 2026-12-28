@@ -27,6 +27,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.model.NOTIFICATION_LAST_READ_KEY
@@ -57,6 +59,8 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverLazyListState
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverPagerState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
 import com.vitorpamplona.amethyst.commons.ui.platform.NotificationProviderPrompt
@@ -236,14 +240,25 @@ private fun SplitNotificationsScaffold(
                             onTypeFilterChange = onTypeFilterChange,
                             transparent = true,
                         )
+                        val selectedTab = pagerState.currentPage.coerceIn(0, 1)
                         SecondaryTabRow(
                             containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             modifier = TabRowHeight,
-                            selectedTabIndex = pagerState.currentPage,
+                            selectedTabIndex = selectedTab,
+                            indicator = {
+                                if (display.modernAnimatedTabs && display.modernFloatingBars) {
+                                    ModernTabPillIndicator(selectedTab)
+                                } else {
+                                    TabRowDefaults.SecondaryIndicator(
+                                        Modifier.tabIndicatorOffset(selectedTab, matchContentSize = false),
+                                    )
+                                }
+                            },
                             divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
                         ) {
                             Tab(
+                                modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                                 selected = pagerState.currentPage == 0,
                                 text = { Text(stringRes(Res.string.notification_tab_following)) },
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },

@@ -144,8 +144,9 @@ class ThreadFeedViewModel(
 
     fun openSearch() {
         userHasScrolled.value = true
-        _viewState.update { it.copy(filterExpanded = true) }
-        _focusSearchSeq.value++
+        val willExpand = !_viewState.value.filterExpanded
+        _viewState.update { it.copy(filterExpanded = willExpand) }
+        if (willExpand) _focusSearchSeq.value++
     }
 
     fun setTab(tab: ThreadViewTab) {
@@ -303,6 +304,17 @@ class ThreadFeedViewModel(
     fun expandBranchFromTopLevel(noteId: HexKey) {
         userHasScrolled.value = true
         _viewState.update { it.copy(topLevelOnly = false) }
+        _scrollCommand.value =
+            ThreadScrollCommand(
+                targetNoteId = noteId,
+                targetIndex = null,
+                offsetPx = 0,
+                seq = ++commandSeq,
+            )
+    }
+
+    fun scrollToNote(noteId: HexKey) {
+        userHasScrolled.value = true
         _scrollCommand.value =
             ThreadScrollCommand(
                 targetNoteId = noteId,

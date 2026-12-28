@@ -113,13 +113,21 @@ import com.vitorpamplona.amethyst.commons.resources.font_family_serif_short
 import com.vitorpamplona.amethyst.commons.resources.font_family_system_short
 import com.vitorpamplona.amethyst.commons.resources.font_size
 import com.vitorpamplona.amethyst.commons.resources.font_size_description
-import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars
-import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars_description
-import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur
-import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur_description
 import com.vitorpamplona.amethyst.commons.resources.language
 import com.vitorpamplona.amethyst.commons.resources.language_description
 import com.vitorpamplona.amethyst.commons.resources.language_system_default
+import com.vitorpamplona.amethyst.commons.resources.modern_animated_tabs
+import com.vitorpamplona.amethyst.commons.resources.modern_animated_tabs_description
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars_description
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_toasts
+import com.vitorpamplona.amethyst.commons.resources.modern_floating_toasts_description
+import com.vitorpamplona.amethyst.commons.resources.modern_show_post_reactions
+import com.vitorpamplona.amethyst.commons.resources.modern_show_post_reactions_description
+import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur
+import com.vitorpamplona.amethyst.commons.resources.modern_translucent_blur_description
+import com.vitorpamplona.amethyst.commons.resources.modern_ui_enabled
+import com.vitorpamplona.amethyst.commons.resources.modern_ui_enabled_description
 import com.vitorpamplona.amethyst.commons.resources.navigation_layout
 import com.vitorpamplona.amethyst.commons.resources.navigation_layout_description
 import com.vitorpamplona.amethyst.commons.resources.navigation_layout_stack
@@ -323,15 +331,37 @@ private fun BooleanSwitchTile(
 
 @Composable
 private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
+    val masterEnabled by sharedPrefs.modernUiEnabled.collectAsState()
     val floatingBars by sharedPrefs.modernFloatingBars.collectAsState()
     val translucentBlur by sharedPrefs.modernTranslucentBlur.collectAsState()
+    val floatingToasts by sharedPrefs.modernFloatingToasts.collectAsState()
+    val animatedTabs by sharedPrefs.modernAnimatedTabs.collectAsState()
+    val showPostReactions by sharedPrefs.modernShowPostReactions.collectAsState()
 
     SettingsSection(Res.string.settings_section_modern) {
+        SettingsSwitchTile(
+            icon = MaterialSymbols.Tune,
+            title = Res.string.modern_ui_enabled,
+            description = Res.string.modern_ui_enabled_description,
+            checked = masterEnabled,
+            onCheckedChange = { enabled ->
+                sharedPrefs.modernUiEnabled.tryEmit(enabled)
+                if (enabled && !floatingBars && !translucentBlur && !floatingToasts && !animatedTabs && !showPostReactions) {
+                    sharedPrefs.modernFloatingBars.tryEmit(true)
+                    sharedPrefs.modernTranslucentBlur.tryEmit(true)
+                    sharedPrefs.modernFloatingToasts.tryEmit(true)
+                    sharedPrefs.modernAnimatedTabs.tryEmit(true)
+                    sharedPrefs.modernShowPostReactions.tryEmit(true)
+                }
+            },
+        )
+        SettingsDivider()
         SettingsSwitchTile(
             icon = MaterialSymbols.SplitscreenBottom,
             title = Res.string.modern_floating_bars,
             description = Res.string.modern_floating_bars_description,
             checked = floatingBars,
+            enabled = masterEnabled,
             onCheckedChange = { sharedPrefs.modernFloatingBars.tryEmit(it) },
         )
         SettingsDivider()
@@ -340,7 +370,35 @@ private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
             title = Res.string.modern_translucent_blur,
             description = Res.string.modern_translucent_blur_description,
             checked = translucentBlur,
+            enabled = masterEnabled,
             onCheckedChange = { sharedPrefs.modernTranslucentBlur.tryEmit(it) },
+        )
+        SettingsDivider()
+        SettingsSwitchTile(
+            icon = MaterialSymbols.Notifications,
+            title = Res.string.modern_floating_toasts,
+            description = Res.string.modern_floating_toasts_description,
+            checked = floatingToasts,
+            enabled = masterEnabled,
+            onCheckedChange = { sharedPrefs.modernFloatingToasts.tryEmit(it) },
+        )
+        SettingsDivider()
+        SettingsSwitchTile(
+            icon = MaterialSymbols.AutoAwesome,
+            title = Res.string.modern_animated_tabs,
+            description = Res.string.modern_animated_tabs_description,
+            checked = animatedTabs,
+            enabled = masterEnabled,
+            onCheckedChange = { sharedPrefs.modernAnimatedTabs.tryEmit(it) },
+        )
+        SettingsDivider()
+        SettingsSwitchTile(
+            icon = MaterialSymbols.AddReaction,
+            title = Res.string.modern_show_post_reactions,
+            description = Res.string.modern_show_post_reactions_description,
+            checked = showPostReactions,
+            enabled = masterEnabled,
+            onCheckedChange = { sharedPrefs.modernShowPostReactions.tryEmit(it) },
         )
     }
 }

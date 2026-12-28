@@ -56,14 +56,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -74,9 +80,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,11 +104,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,6 +124,8 @@ import com.vitorpamplona.amethyst.commons.model.ReactionRowAction
 import com.vitorpamplona.amethyst.commons.model.ReactionRowItem
 import com.vitorpamplona.amethyst.commons.model.User
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
+import com.vitorpamplona.amethyst.commons.model.navigation.routeFor
+import com.vitorpamplona.amethyst.commons.model.navigation.routes.routeFor
 import com.vitorpamplona.amethyst.commons.model.navigation.routes.routeReplyTo
 import com.vitorpamplona.amethyst.commons.model.nip29RelayGroups.RelayGroupChannel
 import com.vitorpamplona.amethyst.commons.model.payments.PaymentOrder
@@ -136,10 +148,12 @@ import com.vitorpamplona.amethyst.commons.relayClient.reqCommand.nwc.NWCFinderFi
 import com.vitorpamplona.amethyst.commons.relayClient.user.observeUserInfo
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.boost
+import com.vitorpamplona.amethyst.commons.resources.change_reaction
 import com.vitorpamplona.amethyst.commons.resources.close_all_reactions_to_this_post
 import com.vitorpamplona.amethyst.commons.resources.copied_to_clipboard
 import com.vitorpamplona.amethyst.commons.resources.draft_note
 import com.vitorpamplona.amethyst.commons.resources.error_dialog_zap_error
+import com.vitorpamplona.amethyst.commons.resources.expand
 import com.vitorpamplona.amethyst.commons.resources.fork
 import com.vitorpamplona.amethyst.commons.resources.it_s_not_possible_to_react_to_a_draft_note
 import com.vitorpamplona.amethyst.commons.resources.it_s_not_possible_to_reply_to_a_draft_note
@@ -166,9 +180,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.GenericLoadable
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.multiline.UserBasedErrorMessage
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
 import com.vitorpamplona.amethyst.commons.ui.layouts.NoteHorizontalPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
-import com.vitorpamplona.amethyst.commons.ui.note.ChangeReactionIcon
 import com.vitorpamplona.amethyst.commons.ui.note.CommentIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ExpandLessIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ExpandMoreIcon
@@ -190,6 +205,7 @@ import com.vitorpamplona.amethyst.commons.ui.note.ZapIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ZapRail
 import com.vitorpamplona.amethyst.commons.ui.note.ZapRailIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ZappedIcon
+import com.vitorpamplona.amethyst.commons.ui.note.elements.DisplayPoW
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ShareDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.note.platform.LocalNotePlatform
 import com.vitorpamplona.amethyst.commons.ui.note.platform.MAX_VOICE_RECORD_SECONDS
@@ -197,6 +213,7 @@ import com.vitorpamplona.amethyst.commons.ui.note.types.EditState
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppPlatform
 import com.vitorpamplona.amethyst.commons.ui.richtext.InLineIconRenderer
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChipReactionGlyph
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.header.PaymentTargetsDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.header.paymentTargetStyleFor
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.wallet.OnchainZapSendDialog
@@ -223,12 +240,14 @@ import com.vitorpamplona.amethyst.commons.ui.theme.Size19Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20dp
 import com.vitorpamplona.amethyst.commons.ui.theme.Size22Modifier
-import com.vitorpamplona.amethyst.commons.ui.theme.Size28Modifier
+import com.vitorpamplona.amethyst.commons.ui.theme.Size55dp
 import com.vitorpamplona.amethyst.commons.ui.theme.SmallBorder
 import com.vitorpamplona.amethyst.commons.ui.theme.ThemeComparisonColumn
 import com.vitorpamplona.amethyst.commons.ui.theme.defaultTweenDuration
 import com.vitorpamplona.amethyst.commons.ui.theme.defaultTweenFloatSpec
 import com.vitorpamplona.amethyst.commons.ui.theme.defaultTweenIntOffsetSpec
+import com.vitorpamplona.amethyst.commons.ui.theme.grayText
+import com.vitorpamplona.amethyst.commons.ui.theme.isLight
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import com.vitorpamplona.amethyst.commons.ui.theme.reactionBox
 import com.vitorpamplona.amethyst.commons.ui.theme.ripple24dp
@@ -236,6 +255,8 @@ import com.vitorpamplona.amethyst.commons.ui.theme.selectedReactionBoxModifier
 import com.vitorpamplona.amethyst.commons.ui.wallet.WalletAppLauncher
 import com.vitorpamplona.amethyst.commons.ui.wallet.payInvoice
 import com.vitorpamplona.amethyst.commons.ui.wallet.rememberWalletAppLauncher
+import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiFontFamily
+import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiPicker
 import com.vitorpamplona.amethyst.commons.util.customEmojiUrlOrNull
 import com.vitorpamplona.amethyst.commons.util.showAmount
 import com.vitorpamplona.amethyst.commons.util.showCount
@@ -243,7 +264,10 @@ import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip10Notes.BaseThreadedEvent
 import com.vitorpamplona.quartz.nip10Notes.TextNoteEvent
+import com.vitorpamplona.quartz.nip13Pow.pow
 import com.vitorpamplona.quartz.nip17Dm.base.ChatroomKeyable
+import com.vitorpamplona.quartz.nip18Reposts.GenericRepostEvent
+import com.vitorpamplona.quartz.nip18Reposts.RepostEvent
 import com.vitorpamplona.quartz.nip29RelayGroups.isGroupScoped
 import com.vitorpamplona.quartz.nip30CustomEmoji.CustomEmoji
 import com.vitorpamplona.quartz.nip57Zaps.ZapReceiptEvent
@@ -281,11 +305,17 @@ fun ReactionsRow(
     accountViewModel: AccountViewModel,
     nav: INav,
     alignToText: Boolean = false,
+    showReactionChips: Boolean = showReactionDetail,
+    chipsStartPadding: Dp? = null,
 ) {
     val wantsToSeeReactions = rememberSaveable(baseNote) { mutableStateOf(false) }
 
     // One relay subscription for the row's dozen observers of baseNote.
     EventFinderNoteScope(baseNote, accountViewModel.account, accountViewModel.dataSources().eventFinder) {
+        if (showReactionChips && LocalDisplaySettings.current.modernShowPostReactions) {
+            PostReactionChips(baseNote, addPadding, alignToText, chipsStartPadding, accountViewModel, nav)
+        }
+
         InnerReactionRow(baseNote, showReactionDetail, addPadding, alignToText, wantsToSeeReactions, editState, accountViewModel, nav)
 
         LoadAndDisplayZapraiser(baseNote, showReactionDetail, wantsToSeeReactions, accountViewModel, alignToText)
@@ -722,6 +752,7 @@ private fun BoostWithDialog(
         grayTint,
         accountViewModel,
         showCounter = showCounter,
+        nav = nav,
         onQuotePress = {
             nav.nav {
                 Route.NewShortNote(
@@ -1009,16 +1040,19 @@ fun BoostReaction(
     iconSizeModifier: Modifier = Size19Modifier,
     iconSize: Dp = Size20dp,
     showCounter: Boolean = true,
+    nav: INav? = null,
     onQuotePress: () -> Unit,
     onForkPress: () -> Unit,
 ) {
     var wantsToBoost by remember { mutableStateOf(false) }
+    var wantsToSeeBoosts by remember { mutableStateOf(false) }
 
     ClickableBox(
         modifier = iconSizeModifier,
         onClick = {
             accountViewModel.tryBoost(baseNote) { wantsToBoost = true }
         },
+        onLongClick = { if (nav != null && baseNote.boosts.isNotEmpty()) wantsToSeeBoosts = true },
     ) {
         ObserveBoostIcon(baseNote, accountViewModel) { hasBoosted ->
             if (hasBoosted) {
@@ -1026,6 +1060,15 @@ fun BoostReaction(
             } else {
                 RepostIcon(iconSizeModifier, grayTint)
             }
+        }
+
+        if (wantsToSeeBoosts && nav != null) {
+            BoostersDialog(
+                baseNote = baseNote,
+                accountViewModel = accountViewModel,
+                nav = nav,
+                onDismiss = { wantsToSeeBoosts = false },
+            )
         }
 
         if (wantsToBoost) {
@@ -1107,7 +1150,7 @@ fun LikeReaction(
                 onWantsToSignReaction = { accountViewModel.reactToOrDelete(baseNote) },
             )
         },
-        onLongClick = { nav.nav(Route.UpdateReactionType) },
+        onLongClick = { wantsToReact = true },
     ) {
         ObserveLikeIcon(baseNote, accountViewModel) { reactionType ->
             CrossfadeIfEnabled(targetState = reactionType, contentAlignment = Center, label = "LikeIcon") {
@@ -1180,7 +1223,7 @@ private fun RenderReactionType(
             }
 
             "-" -> {
-                Text(text = "\uD83D\uDC4E", maxLines = 1, fontSize = iconFontSize)
+                Text(text = "\uD83D\uDC4E", fontFamily = EmojiFontFamily, maxLines = 1, fontSize = iconFontSize)
             }
 
             else -> {
@@ -1190,7 +1233,12 @@ private fun RenderReactionType(
                         fontSize = iconFontSize,
                     )
                 } else {
-                    Text(text = reactionType, maxLines = 1, fontSize = iconFontSize)
+                    Text(
+                        text = reactionType,
+                        fontFamily = if (reactionType.startsWith(":")) null else EmojiFontFamily,
+                        maxLines = 1,
+                        fontSize = iconFontSize,
+                    )
                 }
             }
         }
@@ -1923,7 +1971,38 @@ fun ReactionChoicePopup(
     val iconSizePx = with(LocalDensity.current) { -iconSize.toPx().toInt() }
 
     val reactions by accountViewModel.reactionChoicesFlow().collectAsStateWithLifecycle()
-    val toRemove = remember { baseNote.allReactionsByAuthor(accountViewModel.userProfile()).toImmutableSet() }
+    val reactionsState by observeNoteReactions(baseNote, accountViewModel)
+    val toRemove =
+        remember(baseNote, reactionsState) {
+            (reactionsState?.note ?: baseNote).allReactionsByAuthor(accountViewModel.userProfile()).toImmutableSet()
+        }
+
+    var expandedPicker by remember(baseNote.idHex) { mutableStateOf(false) }
+    val sendReaction: (String) -> Unit = { reactionType ->
+        if (canReactToNote(accountViewModel, baseNote)) {
+            accountViewModel.reactToOrDelete(baseNote, reactionType)
+        }
+        expandedPicker = false
+        visibilityState.targetState = false
+    }
+
+    if (expandedPicker) {
+        ExpandedReactionPickerDialog(
+            listOfReactions = reactions,
+            toRemove = toRemove,
+            accountViewModel = accountViewModel,
+            onPick = sendReaction,
+            onChangeAmount = {
+                expandedPicker = false
+                onChangeAmount()
+            },
+            onDismiss = {
+                expandedPicker = false
+                visibilityState.targetState = false
+            },
+        )
+        return
+    }
 
     Popup(
         alignment = Alignment.BottomCenter,
@@ -1939,15 +2018,84 @@ fun ReactionChoicePopup(
             ReactionChoicePopupContent(
                 reactions,
                 toRemove = toRemove,
-                onClick = { reactionType ->
-                    accountViewModel.reactToOrDelete(
-                        baseNote,
-                        reactionType,
-                    )
-                    visibilityState.targetState = false
-                },
-                onChangeAmount,
+                onClick = sendReaction,
+                onChangeAmount = onChangeAmount,
+                onExpand = { expandedPicker = true },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExpandedReactionPickerDialog(
+    listOfReactions: ImmutableList<String>,
+    toRemove: ImmutableSet<String>,
+    accountViewModel: AccountViewModel,
+    onPick: (String) -> Unit,
+    onChangeAmount: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
+    val border =
+        if (translucent) {
+            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rim)
+        } else {
+            null
+        }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 520.dp),
+            shape = FloatingTabPillShape,
+            color = containerColor,
+            border = border,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                ) {
+                    listOfReactions.forEach { reactionType ->
+                        ActionableReactionButton(
+                            reactionType = reactionType,
+                            onClick = { onPick(reactionType) },
+                            onChangeAmount = onChangeAmount,
+                            toRemove = toRemove,
+                        )
+                    }
+                    Box(
+                        modifier =
+                            reactionBox
+                                .clip(CircleShape)
+                                .background(scheme.onSurface.copy(alpha = 0.08f))
+                                .clickable(onClick = onChangeAmount),
+                        contentAlignment = Center,
+                    ) {
+                        Icon(
+                            symbol = MaterialSymbols.Add,
+                            contentDescription = stringRes(Res.string.change_reaction),
+                            modifier = Size20Modifier,
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+
+                // Reuse the full EmojiPicker: custom emoji packs bar, Unicode categories, search, and skin tones.
+                EmojiPicker(
+                    emojiPacks = accountViewModel.account.emoji,
+                    onPickUnicode = onPick,
+                    onPickCustom = { media -> onPick(":${media.code}:${media.link}") },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    fillHeight = true,
+                )
+            }
         }
     }
 }
@@ -1959,17 +2107,33 @@ fun ReactionChoicePopupContent(
     toRemove: ImmutableSet<String>,
     onClick: (reactionType: String) -> Unit,
     onChangeAmount: () -> Unit,
+    onExpand: (() -> Unit)? = null,
 ) {
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (floating) FloatingTabPillShape else SmallBorder
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceVariant
+    val border =
+        if (translucent) {
+            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rim)
+        } else {
+            null
+        }
     Box(HalfPadding, contentAlignment = Center) {
-        ElevatedCard(
-            shape = SmallBorder,
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        Surface(
+            modifier = Modifier.widthIn(max = 320.dp),
+            shape = shape,
+            shadowElevation = if (translucent) 2.dp else 8.dp,
+            color = containerColor,
+            border = border,
         ) {
             FlowRow(
-                modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 listOfReactions.forEach { reactionType ->
                     ActionableReactionButton(
@@ -1980,8 +2144,474 @@ fun ReactionChoicePopupContent(
                     )
                 }
 
-                ClickableBox(modifier = reactionBox, onClick = onChangeAmount) {
-                    ChangeReactionIcon(modifier = Size28Modifier, MaterialTheme.colorScheme.placeholderText)
+                Box(
+                    modifier =
+                        reactionBox
+                            .clip(CircleShape)
+                            .background(scheme.onSurface.copy(alpha = 0.08f))
+                            .clickable(onClick = onChangeAmount),
+                    contentAlignment = Center,
+                ) {
+                    Icon(
+                        symbol = MaterialSymbols.Add,
+                        contentDescription = stringRes(Res.string.change_reaction),
+                        modifier = Size20Modifier,
+                        tint = scheme.onSurfaceVariant,
+                    )
+                }
+
+                if (onExpand != null) {
+                    Box(
+                        modifier =
+                            reactionBox
+                                .clip(CircleShape)
+                                .background(scheme.onSurface.copy(alpha = 0.08f))
+                                .clickable(onClick = onExpand),
+                        contentAlignment = Center,
+                    ) {
+                        Icon(
+                            symbol = MaterialSymbols.ExpandMore,
+                            contentDescription = stringRes(Res.string.expand),
+                            modifier = Size20Modifier,
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_VISIBLE_REACTION_CHIPS = 12
+private const val TELEGRAM_AVATAR_THRESHOLD = 2
+private val MiniAvatarSize = 22.dp
+private val MiniAvatarOverlap = 15.dp
+
+@Immutable
+internal data class PostReactionChip(
+    val type: String,
+    val reactors: ImmutableList<Note>,
+    val includesMe: Boolean,
+)
+
+private fun canReactToNote(
+    accountViewModel: AccountViewModel,
+    baseNote: Note,
+): Boolean =
+    when {
+        baseNote.isDraft() -> {
+            accountViewModel.toastManager.toast(
+                Res.string.draft_note,
+                Res.string.it_s_not_possible_to_react_to_a_draft_note,
+            )
+            false
+        }
+
+        !accountViewModel.isWriteable() -> {
+            accountViewModel.toastManager.toast(
+                Res.string.read_only_user,
+                Res.string.login_with_a_private_key_to_like_posts,
+            )
+            false
+        }
+
+        else -> {
+            true
+        }
+    }
+
+internal fun buildPostReactionChips(
+    note: Note,
+    me: User,
+): ImmutableList<PostReactionChip> =
+    note.reactions.entries
+        .mapNotNull { (type, list) ->
+            val unique =
+                list
+                    .sortedByDescending { it.createdAt() ?: 0L }
+                    .distinctBy { it.author?.pubkeyHex ?: it.idHex }
+            if (unique.isEmpty()) {
+                null
+            } else {
+                PostReactionChip(
+                    type = type,
+                    reactors = unique.toImmutableList(),
+                    includesMe = unique.any { it.author == me },
+                )
+            }
+        }.sortedWith(
+            compareByDescending<PostReactionChip> { it.reactors.size }
+                .thenByDescending { it.includesMe }
+                .thenBy { it.type },
+        ).filterIndexed { idx, chip -> idx < MAX_VISIBLE_REACTION_CHIPS || chip.includesMe }
+        .toImmutableList()
+
+/**
+ * Telegram-style reaction pills above a post's action row: shows up to 2 overlapping mini avatars
+ * (with WoT badges) when that reaction has <= 2 reactors, otherwise a compact numeric count. Tap
+ * toggles that emoji optimistically; long-press opens the list of reactors with WoT avatars, exact
+ * date/time, and PoW badges.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PostReactionChips(
+    baseNote: Note,
+    addPadding: Boolean,
+    alignToText: Boolean,
+    chipsStartPadding: Dp?,
+    accountViewModel: AccountViewModel,
+    nav: INav,
+) {
+    val reactionsState by observeNoteReactions(baseNote, accountViewModel)
+    val note = reactionsState?.note ?: baseNote
+    if (note.reactions.isEmpty()) return
+
+    val me = accountViewModel.userProfile()
+    val chips by remember(reactionsState, me) {
+        derivedStateOf { buildPostReactionChips(reactionsState?.note ?: baseNote, me) }
+    }
+    if (chips.isEmpty()) return
+
+    val pendingToggles = remember(baseNote.idHex) { mutableStateMapOf<String, Boolean>() }
+    val pendingSnapshot = pendingToggles.toMap()
+    LaunchedEffect(chips, pendingSnapshot) {
+        pendingSnapshot.forEach { (type, desired) ->
+            val observed = chips.firstOrNull { it.type == type }?.includesMe ?: false
+            if (observed == desired) pendingToggles.remove(type)
+        }
+        if (pendingToggles.isNotEmpty()) {
+            delay(PendingActions.AGREEMENT_TIMEOUT_MS)
+            pendingToggles.clear()
+        }
+    }
+
+    var inspectedEmoji by remember(baseNote.idHex) { mutableStateOf<String?>(null) }
+
+    inspectedEmoji?.let { emojiKey ->
+        val reactors = chips.firstOrNull { it.type == emojiKey }?.reactors.orEmpty()
+        ReactionReactorsDialog(
+            reactionType = emojiKey,
+            reactors = reactors,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            onDismiss = { inspectedEmoji = null },
+        )
+    }
+
+    val startPadding =
+        chipsStartPadding
+            ?: when {
+                !addPadding -> 0.dp
+                alignToText -> NoteHorizontalPadding
+                else -> NoteHorizontalPadding + Size55dp + 10.dp
+            }
+    val endPadding = if (!addPadding) 0.dp else NoteHorizontalPadding
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(start = startPadding, end = endPadding, top = 4.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        chips.forEach { chip ->
+            val effectiveIncludesMe = pendingToggles[chip.type] ?: chip.includesMe
+            val delta =
+                when {
+                    effectiveIncludesMe && !chip.includesMe -> 1
+                    !effectiveIncludesMe && chip.includesMe -> -1
+                    else -> 0
+                }
+            val displayCount = chip.reactors.size + delta
+            if (displayCount <= 0) return@forEach
+
+            val avatarUsers =
+                remember(chip.reactors, delta, me) {
+                    if (displayCount <= TELEGRAM_AVATAR_THRESHOLD) {
+                        val base = chip.reactors.mapNotNull { it.author }
+                        when {
+                            delta > 0 -> (listOf(me) + base.filter { it != me }).take(TELEGRAM_AVATAR_THRESHOLD)
+                            delta < 0 -> base.filter { it != me }.take(TELEGRAM_AVATAR_THRESHOLD)
+                            else -> base.take(TELEGRAM_AVATAR_THRESHOLD)
+                        }
+                    } else {
+                        emptyList()
+                    }
+                }
+            PostReactionChipPill(
+                chipType = chip.type,
+                includesMe = effectiveIncludesMe,
+                displayCount = displayCount,
+                avatarUsers = avatarUsers,
+                accountViewModel = accountViewModel,
+                onClick = {
+                    if (canReactToNote(accountViewModel, baseNote)) {
+                        pendingToggles[chip.type] = !effectiveIncludesMe
+                        accountViewModel.reactToOrDelete(baseNote, chip.type)
+                    }
+                },
+                onLongClick = { inspectedEmoji = chip.type },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PostReactionChipPill(
+    chipType: String,
+    includesMe: Boolean,
+    displayCount: Int,
+    avatarUsers: List<User>,
+    accountViewModel: AccountViewModel,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val bgColor =
+        when {
+            includesMe -> scheme.primary.copy(alpha = if (translucent) 0.22f else 0.16f)
+            translucent -> scheme.surfaceContainerHigh.copy(alpha = 0.72f)
+            else -> scheme.surfaceVariant.copy(alpha = 0.65f)
+        }
+    val borderColor =
+        when {
+            includesMe -> scheme.primary.copy(alpha = 0.45f)
+            scheme.isLight -> Color.Black.copy(alpha = 0.08f)
+            else -> Color.White.copy(alpha = 0.10f)
+        }
+
+    Surface(
+        shape = FloatingTopPillShape,
+        color = bgColor,
+        border = BorderStroke(0.5.dp, borderColor),
+        modifier =
+            Modifier
+                .clip(FloatingTopPillShape)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            ChipReactionGlyph(chipType.ifEmpty { "+" })
+            if (avatarUsers.isNotEmpty()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .width(MiniAvatarSize + MiniAvatarOverlap * (avatarUsers.size - 1))
+                            .height(MiniAvatarSize),
+                ) {
+                    avatarUsers.forEachIndexed { idx, user ->
+                        Box(
+                            modifier =
+                                Modifier
+                                    .offset(x = MiniAvatarOverlap * idx)
+                                    .size(MiniAvatarSize),
+                        ) {
+                            // BaseUserPicture draws the rounded avatar plus its WoT ScoreTag badge.
+                            BaseUserPicture(
+                                baseUser = user,
+                                size = MiniAvatarSize,
+                                accountViewModel = accountViewModel,
+                                innerModifier = Modifier.border(1.5.dp, scheme.background, CircleShape),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = showCount(displayCount),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (includesMe) scheme.primary else scheme.grayText,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReactionReactorsDialog(
+    reactionType: String,
+    reactors: List<Note>,
+    accountViewModel: AccountViewModel,
+    nav: INav,
+    onDismiss: () -> Unit,
+) {
+    NoteEventUsersDialog(
+        notes = reactors,
+        accountViewModel = accountViewModel,
+        nav = nav,
+        onDismiss = onDismiss,
+        header = { count ->
+            ChipReactionGlyph(reactionType.ifEmpty { "+" })
+            Text(
+                text = showCount(count),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        },
+    )
+}
+
+@Composable
+private fun BoostersDialog(
+    baseNote: Note,
+    accountViewModel: AccountViewModel,
+    nav: INav,
+    onDismiss: () -> Unit,
+) {
+    val boostsState by observeNoteReposts(baseNote, accountViewModel)
+    val items =
+        remember(boostsState) {
+            (boostsState?.note ?: baseNote)
+                .boosts
+                .distinctBy { it.idHex }
+                .sortedByDescending { it.createdAt() ?: 0L }
+        }
+    val repostCount = remember(items) { items.count { it.event is RepostEvent || it.event is GenericRepostEvent } }
+    val quoteCount = items.size - repostCount
+
+    NoteEventUsersDialog(
+        notes = items,
+        accountViewModel = accountViewModel,
+        nav = nav,
+        onDismiss = onDismiss,
+        header = {
+            if (repostCount > 0) {
+                RepostedIcon(Size18Modifier)
+                Text(
+                    text = showCount(repostCount),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+            if (quoteCount > 0) {
+                Icon(
+                    symbol = MaterialSymbols.FormatQuote,
+                    contentDescription = stringRes(Res.string.quote),
+                    modifier = Size18Modifier,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = showCount(quoteCount),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        },
+        openNoteOnClick = { it.event !is RepostEvent && it.event !is GenericRepostEvent },
+        trailing = { itemNote ->
+            val isRepost = itemNote.event is RepostEvent || itemNote.event is GenericRepostEvent
+            if (isRepost) {
+                RepostedIcon(Size18Modifier)
+            } else {
+                Icon(
+                    symbol = MaterialSymbols.FormatQuote,
+                    contentDescription = stringRes(Res.string.quote),
+                    modifier = Size18Modifier,
+                    tint = MaterialTheme.colorScheme.placeholderText,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun NoteEventUsersDialog(
+    notes: List<Note>,
+    accountViewModel: AccountViewModel,
+    nav: INav,
+    onDismiss: () -> Unit,
+    header: @Composable (count: Int) -> Unit,
+    openNoteOnClick: (Note) -> Boolean = { false },
+    trailing: (@Composable (Note) -> Unit)? = null,
+) {
+    val withAuthors = remember(notes) { notes.filter { it.author != null } }
+    LaunchedEffect(withAuthors.isEmpty()) {
+        if (withAuthors.isEmpty()) onDismiss()
+    }
+    if (withAuthors.isEmpty()) return
+
+    val scheme = MaterialTheme.colorScheme
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
+    val border =
+        if (translucent) {
+            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rim)
+        } else {
+            null
+        }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = FloatingTabPillShape,
+            color = containerColor,
+            border = border,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    header(withAuthors.size)
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(top = 6.dp),
+                ) {
+                    items(withAuthors, key = { it.idHex }) { itemNote ->
+                        val user = itemNote.author ?: return@items
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (openNoteOnClick(itemNote)) {
+                                            nav.nav { routeFor(itemNote, accountViewModel.account) }
+                                        } else {
+                                            nav.nav(routeFor(user))
+                                        }
+                                        onDismiss()
+                                    }.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // UserPicture renders the rounded avatar with its WoT ScoreTag automatically.
+                            UserPicture(user, size = 36.dp, accountViewModel = accountViewModel, nav = nav)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(modifier = Modifier.weight(1f, fill = false)) {
+                                        UsernameDisplay(baseUser = user, accountViewModel = accountViewModel)
+                                    }
+                                    val pow = remember(itemNote.event) { itemNote.event?.pow()?.takeIf { it > 0 } }
+                                    if (pow != null) {
+                                        DisplayPoW(pow, accountViewModel)
+                                    }
+                                }
+                                itemNote.createdAt()?.let { createdAt ->
+                                    Text(
+                                        text = dateAndTimeOfDay(createdAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.placeholderText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            trailing?.invoke(itemNote)
+                        }
+                    }
                 }
             }
         }

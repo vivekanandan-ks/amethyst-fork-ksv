@@ -58,9 +58,11 @@ import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.slashCommands.ShowSlashCommandSuggestions
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.DisplayReplyingToNote
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.text.MentionPreservingInputTransformation
@@ -177,6 +179,8 @@ fun EditFieldRow(
         // Client-side throttle for the Buzz kind-20002 typing heartbeat (below).
         val lastTypingSecs = remember { longArrayOf(0L) }
 
+        val display = LocalDisplaySettings.current
+        val modernField = display.modernFloatingBars || display.modernTranslucentBlur
         ThinPaddingTextField(
             state = channelScreenModel.message,
             onTextChanged = {
@@ -203,7 +207,10 @@ fun EditFieldRow(
                     capitalization = KeyboardCapitalization.Sentences,
                 ),
             shape = EditFieldBorder,
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             placeholder = {
                 Text(
                     text = stringRes(Res.string.chat_composer_hint),
@@ -232,10 +239,19 @@ fun EditFieldRow(
                 }
             },
             colors =
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
+                if (modernField) {
+                    TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                } else {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                },
             spellCheck = true,
             outputTransformation = rememberUrlUserTagOutputTransformation(),
         )

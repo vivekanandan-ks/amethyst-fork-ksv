@@ -12422,4 +12422,14 @@
     <string name="modern_floating_bars_description">Tampilkan bilah atas, tab feed, dan bilah bawah sebagai pil membulat di atas feed</string>
     <string name="modern_translucent_blur">Transparansi dan buram</string>
     <string name="modern_translucent_blur_description">Buat bilah navigasi tembus pandang dengan efek buram buram bila didukung</string>
+    <string name="modern_ui_enabled">UI Modern</string>
+    <string name="modern_ui_enabled_description">Sakelar utama untuk bilah mengambang, buram buram-kaca, toast pil, dan tab beranimasi</string>
+    <string name="modern_floating_toasts">Toast pil mengambang</string>
+    <string name="modern_floating_toasts_description">Tampilkan pemberitahuan informasi sebagai spanduk pil tembus pandang ringkas alih-alih dialog</string>
+    <string name="modern_animated_tabs">Tab dan lencana beranimasi</string>
+    <string name="modern_animated_tabs_description">Tambahkan indikator tab kapsul lembut dan animasi pegas pada titik belum dibaca di bilah bawah</string>
+    <string name="modern_show_post_reactions">Reaksi postingan sebaris</string>
+    <string name="modern_show_post_reactions_description">Tampilkan pil emoji reaksi tepat di atas baris tindakan setiap postingan</string>
+    <string name="quick_action_quote_text">Kutip teks</string>
+    <string name="quote_select_text_hint">Pilih teks untuk dikutip</string>
 </resources>

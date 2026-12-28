@@ -25,13 +25,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -54,8 +57,11 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 
-/** Shared backdrop source owned by [DisappearingScaffold], null when blur is off or unavailable. */
+/** Shared backdrop source owned by [DisappearingScaffold] (or the tab strip overlay), null when blur is off or unavailable. */
 val LocalChromeHazeState = compositionLocalOf<HazeState?> { null }
+
+/** Height of an overlaid desktop tab strip so screens pad initial content below it while still scrolling behind it. */
+val LocalTopChromeStripHeight = compositionLocalOf { 0.dp }
 
 val FloatingBarEdgePadding = 10.dp
 val FloatingBarTopGap = 4.dp
@@ -70,6 +76,8 @@ private const val TINT_ALPHA_DARK = 0.78f
 private const val FALLBACK_ALPHA_LIGHT = 0.90f
 private const val FALLBACK_ALPHA_DARK = 0.88f
 private const val NAV_BAR_3_BUTTON_MIN_DP = 36f
+private val LightRimBrush = Brush.verticalGradient(listOf(Color(0x11000000), Color(0x20000000)))
+private val DarkRimBrush = Brush.verticalGradient(listOf(Color(0x06FFFFFF), Color(0x11FFFFFF)))
 
 /**
  * Styles navigation chrome (top bar, secondary tab pill, bottom bar) according to the Modern
@@ -81,6 +89,9 @@ private const val NAV_BAR_3_BUTTON_MIN_DP = 36f
 fun Modifier.modernChromeSurface(
     shape: Shape = RectangleShape,
     isSecondaryPill: Boolean = false,
+    showRim: Boolean = true,
+    keepShape: Boolean = false,
+    tintBaseColor: Color = Color.Unspecified,
 ): Modifier {
     val display = LocalDisplaySettings.current
     val floating = display.modernFloatingBars
@@ -88,19 +99,28 @@ fun Modifier.modernChromeSurface(
     val scheme = MaterialTheme.colorScheme
 
     if (!floating && !translucent) {
-        return this.background(scheme.background)
+        return this.background(if (tintBaseColor != Color.Unspecified) tintBaseColor else scheme.background, if (keepShape) shape else RectangleShape)
     }
 
-    val effectiveShape = if (floating) shape else RectangleShape
+    val rounded = floating || keepShape
+    val effectiveShape = if (rounded) shape else RectangleShape
     val isLight = scheme.isLight
-    val baseColor = if (floating && !isLight) scheme.surfaceContainerLow else scheme.background
+    val baseColor =
+        when {
+            tintBaseColor != Color.Unspecified -> tintBaseColor
+            floating -> scheme.surfaceContainerLow
+            else -> scheme.background
+        }
     val hazeState = LocalChromeHazeState.current
     val liveBlur = translucent && !display.performanceMode && hazeState != null && HazeBlurDefaults.isBlurEnabledByDefault()
 
     val surfaceMod =
-        if (floating) {
+        if (rounded && !translucent) {
             val elevation = if (isSecondaryPill) 1.5.dp else 2.5.dp
             this.shadow(elevation = elevation, shape = effectiveShape, clip = false).clip(effectiveShape)
+        } else if (rounded) {
+            // Skip shadow under translucent fills so an opaque drop shadow cannot darken the pill interior.
+            this.clip(effectiveShape)
         } else {
             this.clip(RectangleShape)
         }
@@ -134,12 +154,41 @@ fun Modifier.modernChromeSurface(
             surfaceMod.background(baseColor.copy(alpha = alpha))
         }
 
-    return if (floating) {
-        val rimColor = if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.09f)
-        fillMod.border(width = 0.5.dp, color = rimColor, shape = effectiveShape)
+    return if (rounded && showRim) {
+        val rimBrush = if (isLight) LightRimBrush else DarkRimBrush
+        fillMod.border(width = 0.5.dp, brush = rimBrush, shape = effectiveShape)
     } else {
         fillMod
     }
+}
+
+/** Circular frosted-glass surface tinted with [MaterialTheme.colorScheme.primary] for primary FABs. */
+@Composable
+fun Modifier.modernPrimaryFabSurface(): Modifier =
+    if (LocalDisplaySettings.current.modernTranslucentBlur) {
+        this.modernChromeSurface(
+            shape = CircleShape,
+            keepShape = true,
+            tintBaseColor = MaterialTheme.colorScheme.primary,
+        )
+    } else {
+        this
+    }
+
+/** Soft translucent capsule indicator for floating secondary/primary tab rows. */
+@Composable
+fun TabIndicatorScope.ModernTabPillIndicator(
+    selectedTabIndex: Int,
+    color: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+) {
+    Box(
+        modifier =
+            Modifier
+                .tabIndicatorOffset(selectedTabIndex, matchContentSize = false)
+                .fillMaxHeight()
+                .padding(horizontal = 4.dp, vertical = 5.dp)
+                .background(color, FloatingTopPillShape),
+    )
 }
 
 /**
@@ -172,6 +221,7 @@ fun FloatingTabBarPill(
 fun TopChromeFadeScrim(modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val topInset = with(density) { WindowInsets.systemBars.getTop(this).toDp() }
+    val stripHeight = LocalTopChromeStripHeight.current
     val bg = MaterialTheme.colorScheme.background
     val brush =
         remember(bg) {
@@ -181,7 +231,7 @@ fun TopChromeFadeScrim(modifier: Modifier = Modifier) {
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(topInset + 24.dp)
+                .height(topInset + stripHeight + 24.dp)
                 .background(brush),
     )
 }

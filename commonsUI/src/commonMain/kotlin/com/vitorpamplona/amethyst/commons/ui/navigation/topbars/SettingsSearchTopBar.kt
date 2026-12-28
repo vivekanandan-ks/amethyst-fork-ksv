@@ -48,6 +48,7 @@ import com.vitorpamplona.amethyst.commons.resources.settings_search_placeholder
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ArrowBackIcon
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 
 /**
@@ -119,6 +120,8 @@ fun CompactSearchField(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    // Avoid nesting a second pill inside ShorterTopAppBar's floating pill.
+    val insideFloatingPill = LocalDisplaySettings.current.modernFloatingBars
     // Deprecated: the TextFieldState overload holds text and selection differently: not a drop-in.
     @Suppress("DEPRECATION")
     BasicTextField(
@@ -134,9 +137,9 @@ fun CompactSearchField(
                     Modifier
                         .fillMaxWidth()
                         .height(SettingsSearchFieldHeight)
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceContainerHigh)
-                        .padding(start = 12.dp, end = 4.dp),
+                        .let {
+                            if (insideFloatingPill) it else it.clip(CircleShape).background(colorScheme.surfaceContainerHigh)
+                        }.padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(

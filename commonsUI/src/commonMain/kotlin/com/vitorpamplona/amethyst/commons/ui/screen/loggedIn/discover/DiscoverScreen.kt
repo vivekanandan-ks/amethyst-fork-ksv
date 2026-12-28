@@ -35,10 +35,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -83,6 +84,8 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverPagerState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.layouts.rememberFeedContentPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.FabBottomBarPadded
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
@@ -273,18 +276,29 @@ private fun DiscoverPages(
                 val display = LocalDisplaySettings.current
                 val transparentTabs = display.modernFloatingBars || display.modernTranslucentBlur
                 FloatingTabBarPill {
+                    val selectedTab = pagerState.currentPage.coerceIn(0, feedTabs.lastIndex)
                     SecondaryScrollableTabRow(
                         containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
                         contentColor = MaterialTheme.colorScheme.onBackground,
-                        selectedTabIndex = pagerState.currentPage,
+                        selectedTabIndex = selectedTab,
                         modifier = TabRowHeight,
                         edgePadding = 8.dp,
+                        indicator = {
+                            if (display.modernAnimatedTabs && display.modernFloatingBars) {
+                                ModernTabPillIndicator(selectedTab)
+                            } else {
+                                TabRowDefaults.SecondaryIndicator(
+                                    Modifier.tabIndicatorOffset(selectedTab, matchContentSize = false),
+                                )
+                            }
+                        },
                         divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
                     ) {
                         val coroutineScope = rememberCoroutineScope()
 
                         feedTabs.forEachIndexed { index, tab ->
                             Tab(
+                                modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                                 selected = pagerState.currentPage == index,
                                 text = { Text(text = stringRes(tab.resource)) },
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },

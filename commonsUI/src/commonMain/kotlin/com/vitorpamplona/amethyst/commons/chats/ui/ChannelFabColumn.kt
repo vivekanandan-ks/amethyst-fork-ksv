@@ -23,16 +23,20 @@ package com.vitorpamplona.amethyst.commons.chats.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.messages_create_public_private_chat_description
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernPrimaryFabSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size55Modifier
 
@@ -44,11 +48,13 @@ import com.vitorpamplona.amethyst.commons.ui.theme.Size55Modifier
  */
 @Composable
 fun ChannelFabColumn(nav: INav) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     FloatingActionButton(
         onClick = { nav.nav(Route.NewConversation) },
-        modifier = Size55Modifier,
+        modifier = Size55Modifier.modernPrimaryFabSurface(),
         shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.primary,
+        containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.primary,
+        elevation = if (translucent) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else FloatingActionButtonDefaults.elevation(),
     ) {
         Icon(
             symbol = MaterialSymbols.Add,

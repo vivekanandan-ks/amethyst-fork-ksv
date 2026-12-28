@@ -80,6 +80,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberCoarseLocationPe
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.DisplayErrorMessages
 import com.vitorpamplona.amethyst.commons.ui.keystorage.KeyStorageHost
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.LocalTabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.TabReselectCoordinator
@@ -109,6 +110,7 @@ import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppPlatform
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
 import com.vitorpamplona.amethyst.commons.ui.privacylock.PrivacyLockGate
 import com.vitorpamplona.amethyst.commons.ui.privacylock.PrivacyLockHost
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalHiddenWordsFlow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.BottomBarFeedPreloaders
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.buzz.BuzzDmDiscoveryPreload
@@ -124,6 +126,8 @@ import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiPanelHost
 import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiPanelScope
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.utils.Log
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -410,42 +414,47 @@ private fun AppNavigation(
         }
         val hasMultipleAccounts = (savedAccounts?.size ?: 0) > 1
 
+        val display = LocalDisplaySettings.current
+        val appHazeState = if (display.modernTranslucentBlur && !display.performanceMode) rememberHazeState() else null
+
         // A Ctrl/Cmd-click opens what it reaches in the background (tabs and windows layouts).
         Box(Modifier.fillMaxSize().openInBackgroundOnModifiedClick(nav)) {
-            AppShellLayout(
-                accountViewModel = accountViewModel,
-                nav = nav,
-                drawerContent = { openAccountSwitcher -> DrawerContent(nav, openAccountSwitcher, accountViewModel) },
-                permanentDrawerContent = { openAccountSwitcher ->
-                    PermanentDrawerContent(nav, openAccountSwitcher, accountViewModel) { expanded, onDismiss ->
-                        AccountSwitchMenu(expanded, onDismiss, accountViewModel, sessionManager)
-                    }
-                },
-                accountSwitcherContent = { afterSwitchRoute, dismiss ->
-                    AccountSwitchBottomSheet(accountViewModel, sessionManager) { acc ->
-                        dismiss()
-                        if (acc.npub != accountViewModel.account.userProfile().pubkeyNpub()) {
-                            sessionManager.switchUser(
-                                acc,
-                                routeBuilder = afterSwitchRoute?.let { target -> { target } },
-                            )
+            Box(Modifier.fillMaxSize().let { if (appHazeState != null) it.hazeSource(appHazeState) else it }) {
+                AppShellLayout(
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    drawerContent = { openAccountSwitcher -> DrawerContent(nav, openAccountSwitcher, accountViewModel) },
+                    permanentDrawerContent = { openAccountSwitcher ->
+                        PermanentDrawerContent(nav, openAccountSwitcher, accountViewModel) { expanded, onDismiss ->
+                            AccountSwitchMenu(expanded, onDismiss, accountViewModel, sessionManager)
                         }
-                    }
-                },
-                hasMultipleAccounts = hasMultipleAccounts,
-                suspendEdgeSwipe = root::suspendEdgeSwipe,
-                edgeSwipePopsScreens = root.edgeSwipePopsScreens,
-                chrome = chrome,
-            ) {
-                // Inside the providers, so the panel reads the window's layout (its hover tooltips are
-                // for large screens).
-                EmojiPanelHost {
-                    Box(Modifier.fillMaxSize()) {
-                        BuildNavigation(nav, destinations, root)
-                        // Each pinned nsite/napplet's manifest, pulled into LocalCache and kept on the device,
-                        // so a favorite opens, and serves as an intent handler, on every platform.
-                        FavoriteAppManifestPreloader(accountViewModel)
-                        root.ShellOverlay(accountViewModel)
+                    },
+                    accountSwitcherContent = { afterSwitchRoute, dismiss ->
+                        AccountSwitchBottomSheet(accountViewModel, sessionManager) { acc ->
+                            dismiss()
+                            if (acc.npub != accountViewModel.account.userProfile().pubkeyNpub()) {
+                                sessionManager.switchUser(
+                                    acc,
+                                    routeBuilder = afterSwitchRoute?.let { target -> { target } },
+                                )
+                            }
+                        }
+                    },
+                    hasMultipleAccounts = hasMultipleAccounts,
+                    suspendEdgeSwipe = root::suspendEdgeSwipe,
+                    edgeSwipePopsScreens = root.edgeSwipePopsScreens,
+                    chrome = chrome,
+                ) {
+                    // Inside the providers, so the panel reads the window's layout (its hover tooltips are
+                    // for large screens).
+                    EmojiPanelHost {
+                        Box(Modifier.fillMaxSize()) {
+                            BuildNavigation(nav, destinations, root)
+                            // Each pinned nsite/napplet's manifest, pulled into LocalCache and kept on the device,
+                            // so a favorite opens, and serves as an intent handler, on every platform.
+                            FavoriteAppManifestPreloader(accountViewModel)
+                            root.ShellOverlay(accountViewModel)
+                        }
                     }
                 }
             }
@@ -467,7 +476,9 @@ private fun AppNavigation(
         MarmotDevicesPromptHost(accountViewModel, nav)
         DisplayCrashMessages(accountViewModel, nav)
         // Background work, a front page printing elsewhere included: one popup for all of it.
-        DisplayBroadcastProgress(accountViewModel, nav)
+        CompositionLocalProvider(LocalChromeHazeState provides appHazeState) {
+            DisplayBroadcastProgress(accountViewModel, nav)
+        }
         DisplayBlossomSyncProgress()
     }
 }

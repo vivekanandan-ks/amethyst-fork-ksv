@@ -82,4 +82,10 @@ class ReactionEmojiTest {
         // End to end: the normalized key of an untagged `:blob:` reaction must not yield an image url.
         assertNull(":blob:".firstFullCharOrEmoji(tags()).customEmojiUrlOrNull())
     }
+
+    @Test
+    fun keycapEmojiKeepsItsCombiningMark() {
+        assertEquals("1\uFE0F\u20E3", "1\uFE0F\u20E3".firstFullCharOrEmoji(tags()))
+        assertEquals("#\uFE0F\u20E3", "#\uFE0F\u20E3".firstFullCharOrEmoji(tags()))
+    }
 }

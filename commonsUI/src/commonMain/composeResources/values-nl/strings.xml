@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Toon de bovenbalk, feedtabbladen en onderbalk als afgeronde pillen boven de feed</string>
     <string name="modern_translucent_blur">Transparantie en vervaging</string>
     <string name="modern_translucent_blur_description">Maak navigatiebalken doorschijnend met matte vervaging waar ondersteund</string>
+    <string name="modern_ui_enabled">Moderne interface</string>
+    <string name="modern_ui_enabled_description">Hoofdschakelaar voor zwevende balken, matte vervaging, pilmeldingen en geanimeerde tabbladen</string>
+    <string name="modern_floating_toasts">Zwevende pilmeldingen</string>
+    <string name="modern_floating_toasts_description">Toon informatieve meldingen als compacte doorschijnende pilbanners in plaats van dialoogvensters</string>
+    <string name="modern_animated_tabs">Geanimeerde tabbladen en badges</string>
+    <string name="modern_animated_tabs_description">Voeg een zachte capsule-indicator toe voor tabbladen en een veeranimatie voor ongelezen stippen onderin</string>
+    <string name="modern_show_post_reactions">Inline berichtreacties</string>
+    <string name="modern_show_post_reactions_description">Toon reactie-emojipillen direct boven de actiebalk van elk bericht</string>
+    <string name="quick_action_quote_text">Tekst citeren</string>
+    <string name="quote_select_text_hint">Selecteer tekst om te citeren</string>
 </resources>

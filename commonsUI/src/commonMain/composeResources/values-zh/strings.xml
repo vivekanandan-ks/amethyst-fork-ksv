@@ -12459,4 +12459,14 @@
     <string name="modern_floating_bars_description">将顶栏、信息流标签栏和底栏以圆角胶囊形式悬浮在内容上方</string>
     <string name="modern_translucent_blur">透明与模糊</string>
     <string name="modern_translucent_blur_description">在支持的设备上为导航栏启用半透明磨砂模糊效果</string>
+    <string name="modern_ui_enabled">现代界面</string>
+    <string name="modern_ui_enabled_description">悬浮栏、磨砂模糊、胶囊提示和动画标签页的总开关</string>
+    <string name="modern_floating_toasts">悬浮胶囊提示</string>
+    <string name="modern_floating_toasts_description">将提示信息显示为紧凑的半透明胶囊横幅，而非弹窗</string>
+    <string name="modern_animated_tabs">动画标签页与徽标</string>
+    <string name="modern_animated_tabs_description">为标签页添加柔和的胶囊指示器，并为底栏未读圆点添加弹性动画</string>
+    <string name="modern_show_post_reactions">帖子内联回应</string>
+    <string name="modern_show_post_reactions_description">直接在每条帖子的操作栏上方显示回应表情胶囊</string>
+    <string name="quick_action_quote_text">引用文本</string>
+    <string name="quote_select_text_hint">选择要引用的文本</string>
 </resources>

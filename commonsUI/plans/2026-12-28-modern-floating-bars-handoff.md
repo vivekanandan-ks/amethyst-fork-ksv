@@ -10,8 +10,8 @@ Remotes:
 
 ## Locked Decisions
 1. **Modern settings section** (`ModernSettingsSection` inside `AppSettingsScreen.kt`):
-   - `modernFloatingBars: Boolean = false` — floats top bar, secondary tab bar, and bottom bar as rounded pills above the feed.
-   - `modernTranslucentBlur: Boolean = false` — independent toggle; makes chrome translucent with frosted blur where supported (works both floating and docked; falls back to translucent tint + hairline rim on Android API < 31 or `performanceMode`).
+   - `modernFloatingBars: Boolean = true` — floats top bar, secondary tab bar, and bottom bar as rounded pills above the feed (temporarily default `true` for verification).
+   - `modernTranslucentBlur: Boolean = true` — independent toggle; makes chrome translucent with frosted blur where supported (temporarily default `true` for verification; works both floating and docked; falls back to translucent tint + hairline rim on Android API < 31 or `performanceMode`).
    - All 4 combinations valid: docked+solid, docked+blur, floating+solid, floating+blur.
 2. **Two separate top pills** (not one wrapper card):
    - Pill 1: `ShorterTopAppBar` (keeps status-bar inset & macOS `windowDragRegion(maxTop = 48.dp)` outside the pill).
@@ -26,7 +26,7 @@ Cloned at `/tmp/Telegram-Android` (commit `4a0740d`, **GPLv2** — Amethyst is M
 - Region-only capture, `10x` downsample for frosted blur (`36dp`), API 31+ / perf-class gate (`LiteMode`), soft edge fade gradient (`BlurredBackgroundWithFadeDrawable`), 3-button Android nav-bar protection scrim (`drawNavigationBarProtection`), `0.4dp` hairline rim, `2.67dp` main / `1.75dp` secondary tab shadow, `0.76f` tint alpha.
 
 ## Dependency Added
-- `dev.chrisbanes.haze:haze:2.3.0` and `dev.chrisbanes.haze:haze-blur:2.3.0` (Apache-2.0, built against CMP `1.13.0` — exact match with `gradle/libs.versions.toml`).
+- `dev.chrisbanes.haze:haze:2.3.0` and `dev.chrisbanes.haze:haze-blur:2.3.0` (verified **Apache-2.0** via Maven Central POMs for `haze`, `haze-blur`, `haze-utils` and `-jvm`/`-android`/`-iossimulatorarm64` variants + `chrisbanes/haze` GitHub `LICENSE`; built against CMP `1.13.0` — exact match with `gradle/libs.versions.toml`). Transitive deps are only Compose/Kotlin/AndroidX/`haze-utils`.
 - Verified Haze 2.3.0 JVM API (differs from Haze 1.x):
   - `dev.chrisbanes.haze.rememberHazeState()`
   - `Modifier.hazeSource(hazeState)`
@@ -59,11 +59,14 @@ Cloned at `/tmp/Telegram-Android` (commit `4a0740d`, **GPLv2** — Amethyst is M
 
 ## Verification Done So Far
 - `missing_translations_check.py`, `compose_escaping_check.py`, `unicode_controls_check.py` all passed (using `/nix/store/dh2hgxaqi0cdid471g38nicnb7c5x72b-python3-3.14.10/bin/python3`).
-- In progress: `:commons:jvmTest` (`UiSettingsSerializationTest`, `UiSettingsStoreTest`) + `:desktopApp:compileKotlin` with swap-safe flags:
-  - `JAVA_HOME=/nix/store/5h2qszd3jfsdxi955zdb63d21h6pxmgp-openjdk-headless-25.0.5.1+2/lib/openjdk`
-  - `--no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs="-Xmx7g -XX:MaxMetaspaceSize=1200m -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=0 -XX:+ExitOnOutOfMemoryError"`
+- In progress: `:commons:jvmTest` (`UiSettingsSerializationTest`, `UiSettingsStoreTest`) + `:desktopApp:compileKotlin` with swap-safe flags tuned for this host (7.7 GiB RAM):
+  - `JAVA_HOME=/nix/store/xn3xi12is22mdyy38qa4k0sdbr7wd6a4-openjdk-headless-25.0.5.0.3+1/lib/openjdk`
+  - `--no-parallel --max-workers=1 -Pkotlin.native.parallelThreads=1 -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs="-Xmx5500m -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=0 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:GCTimeLimit=50 -XX:GCHeapFreeLimit=10 -XX:+ExitOnOutOfMemoryError"`
+  - Raise Gradle daemon to `-Xmx4g`+ only for R8 / `lintAnalyze` (`gradle.properties` notes both fail at 4g).
 
-## Environment & Swap-Safe Notes (NixOS, 15 GiB RAM, slow HDD)
+## Environment & Swap-Safe Notes (this host: 7.7 GiB RAM, 7.7 GiB zram0 + 16 GiB /dev/sda4 disk swap, 4 CPUs)
+- Repo defaults (`org.gradle.jvmargs=-Xmx6g`, `kotlin.daemon.jvmargs=-Xmx10g` with ParallelGC) exceed this host's RAM+zram (15.4 GiB); the flags above cap combined max heap at ~7.5 GiB and use G1GC + aggressive heap shrink so committed pages don't linger in zram/swap.
+- Note from `gradle.properties`: a cold `:commonsUI` compile peaks at **5.0 GB live** (ParallelGC needed `-Xmx7g`+ only because its old gen is 2/3 of heap; G1GC avoids that fixed split, so `-Xmx5500m` is the leanest workable floor without falling back and OOMing). With ~2.3 GiB free RAM (5.4 GiB already in zram), close heavy apps before compiling or expect zram/disk-swap pressure.
 - Cached `openjdk-headless-25` has NO `libawt_xawt.so` (compile/tests only). Launching the Desktop GUI requires a non-headless JDK 25 via `nix develop path:$HOME/Documents/amethyst-nix` (note: earlier `nix develop` was slow copying nixpkgs source tarball).
 - Always run `./gradlew --stop` after compiling to free daemon RAM before launching Desktop app with `-Damethyst.dataDir=/tmp/amethyst-modern-profile -Damethyst.agentsDir=/tmp/amethyst-modern-agents` and lean JVM flags (e.g. `-Xmx512m -XX:+UseG1GC -XX:SoftRefLRUPolicyMSPerMB=0`).
 - Android devShell: `nix develop path:$HOME/Documents/amethyst-nix#android` (SDK 37.1, build-tools 36.0.0, NDK 30.0.16248370).

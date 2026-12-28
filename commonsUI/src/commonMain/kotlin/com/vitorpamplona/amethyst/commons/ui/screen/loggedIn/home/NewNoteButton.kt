@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -35,9 +37,11 @@ import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.ic_compose
 import com.vitorpamplona.amethyst.commons.resources.new_post
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernPrimaryFabSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.EmptyNav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.painterRes
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size26Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.Size55Modifier
@@ -55,13 +59,20 @@ fun NewNoteButtonPreview() {
 
 @Composable
 fun NewNoteButton(nav: INav) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     FloatingActionButton(
         onClick = {
             nav.nav(Route.NewShortNote())
         },
-        modifier = Size55Modifier,
+        modifier = Size55Modifier.modernPrimaryFabSurface(),
         shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.primary,
+        containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.primary,
+        elevation =
+            if (translucent) {
+                FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+            } else {
+                FloatingActionButtonDefaults.elevation()
+            },
     ) {
         Icon(
             painter = painterRes(Res.drawable.ic_compose, 4),

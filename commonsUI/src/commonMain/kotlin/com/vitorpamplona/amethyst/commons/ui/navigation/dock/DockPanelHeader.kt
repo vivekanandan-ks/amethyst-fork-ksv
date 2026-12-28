@@ -21,6 +21,7 @@
 package com.vitorpamplona.amethyst.commons.ui.navigation.dock
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -90,7 +91,12 @@ import com.vitorpamplona.amethyst.commons.ui.components.RoundedCursorMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuRow
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarTopGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.NavItemIcon
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import org.jetbrains.compose.resources.StringResource
@@ -117,6 +123,7 @@ internal fun PanelHeader(
     view: DockView,
     modifier: Modifier = Modifier,
     dragModifier: Modifier? = null,
+    focused: Boolean = false,
 ) {
     val spec = controller.spec(active) ?: return
     val colors = MaterialTheme.colorScheme
@@ -126,12 +133,27 @@ internal fun PanelHeader(
     // tab, or its bar claims a header that shows tabs and the panel has no bar for a frame.
     SideEffect { tabs.forEach { controller.headerSlot(it).tabbed = tabbed } }
     val ownTitle = slot.title.takeUnless { tabbed }
+    val floating = LocalDisplaySettings.current.modernFloatingBars
+    val rowModifier =
+        if (floating) {
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = FloatingBarEdgePadding)
+                .padding(top = FloatingBarTopGap, bottom = 2.dp)
+                .modernChromeSurface(shape = FloatingTopPillShape, isSecondaryPill = true)
+                .let { if (focused) it.border(1.dp, colors.primary.copy(alpha = 0.45f), FloatingTopPillShape) else it }
+                .height(PanelHeaderHeight)
+                .then(dragModifier ?: Modifier.dockDragSource(controller, active))
+                .padding(start = 12.dp, end = 6.dp)
+        } else {
+            modifier
+                .fillMaxWidth()
+                .height(PanelHeaderHeight)
+                .then(dragModifier ?: Modifier.dockDragSource(controller, active))
+                .padding(start = 12.dp, end = 4.dp)
+        }
     Row(
-        modifier
-            .fillMaxWidth()
-            .height(PanelHeaderHeight)
-            .then(dragModifier ?: Modifier.dockDragSource(controller, active))
-            .padding(start = 12.dp, end = 4.dp),
+        rowModifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ownTitle != null) {
@@ -185,7 +207,7 @@ private fun PanelTab(
     Row(
         Modifier
             .padding(end = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(50))
             .dockDragSource(controller, spec.id)
             .clickable { controller.show(spec.id) }
             .background(if (selected) colors.secondaryContainer else Color.Transparent)

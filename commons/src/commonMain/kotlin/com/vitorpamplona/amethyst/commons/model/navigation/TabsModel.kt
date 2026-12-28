@@ -83,7 +83,7 @@ class TabsModel(
     override fun canGoBack(
         entry: NavStackEntry,
         wide: Boolean,
-    ): Boolean = entry in overlays || (!wide && isMainScreen(entry) && openerOf(entry)?.takeIf(::isMainScreen) != null)
+    ): Boolean = entry in overlays || (isMainScreen(entry) && openerOf(entry)?.takeIf(::isMainScreen) != null)
 
     /** The strip names a tab, when the window is wide enough for it; a moved-out tab's title bar names it. */
     override fun titleShownOutside(

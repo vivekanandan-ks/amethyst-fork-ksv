@@ -27,4 +27,4 @@ import androidx.compose.ui.text.font.FontFamily
  * a monochrome font that also covers emoji (Compose Desktop on Linux picks DejaVu Sans for 😀),
  * this names the system's color emoji font instead.
  */
-internal expect val EmojiFontFamily: FontFamily
+expect val EmojiFontFamily: FontFamily

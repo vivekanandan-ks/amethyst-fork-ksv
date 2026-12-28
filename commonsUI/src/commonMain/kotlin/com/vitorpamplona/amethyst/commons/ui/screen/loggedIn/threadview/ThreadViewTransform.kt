@@ -22,6 +22,7 @@ package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview
 
 import androidx.compose.runtime.Immutable
 import com.vitorpamplona.amethyst.commons.model.Note
+import com.vitorpamplona.amethyst.commons.ui.note.findWhitespaceNormalizedPhraseRanges
 import com.vitorpamplona.amethyst.commons.wot.network.TrustVerdicts
 import com.vitorpamplona.quartz.nip01Core.core.HexKey
 import com.vitorpamplona.quartz.nip18Reposts.GenericRepostEvent
@@ -80,6 +81,7 @@ data class ThreadItemMeta(
     val showTpBadge: Boolean = true,
     val showYouBadge: Boolean = true,
     val highlightQuery: String = "",
+    val highlightExact: Boolean = false,
 ) {
     val showOpPill: Boolean
         get() = showOpBadge && (role == ThreadRole.OP || role == ThreadRole.OP_AND_TP)
@@ -829,6 +831,9 @@ internal fun findHighlightRanges(
     }
 
     collectMatches(trimmed)
+    if (!matchTokens && matches.isEmpty() && trimmed.any { it.isWhitespace() }) {
+        matches.addAll(findWhitespaceNormalizedPhraseRanges(text, trimmed))
+    }
     if (matchTokens && trimmed.any { it.isWhitespace() }) {
         trimmed
             .split(Regex("\\s+"))

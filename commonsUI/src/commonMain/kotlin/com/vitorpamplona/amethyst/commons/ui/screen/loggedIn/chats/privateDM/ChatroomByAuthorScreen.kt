@@ -20,14 +20,11 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.header.RenderRoomTopBar
@@ -53,9 +50,7 @@ fun ChatroomByAuthorScreen(
         accountViewModel = accountViewModel,
         allowBarHide = false,
     ) {
-        Column(Modifier.padding(it)) {
-            ChatroomByAuthor(authorPubKeyHex, draftMessage, accountViewModel, nav)
-        }
+        ChatroomByAuthor(authorPubKeyHex, draftMessage, accountViewModel, nav)
     }
 }
 

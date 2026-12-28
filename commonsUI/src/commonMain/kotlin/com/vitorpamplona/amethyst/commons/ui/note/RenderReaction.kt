@@ -31,6 +31,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.AnimatedBorderTextCorner
 import com.vitorpamplona.amethyst.commons.ui.note.LikedIcon
 import com.vitorpamplona.amethyst.commons.ui.richtext.InLineIconRenderer
 import com.vitorpamplona.amethyst.commons.ui.theme.Size28Modifier
+import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiFontFamily
 import com.vitorpamplona.amethyst.commons.util.customEmojiUrlOrNull
 import com.vitorpamplona.quartz.nip30CustomEmoji.CustomEmoji
 import kotlinx.collections.immutable.persistentListOf
@@ -63,6 +64,7 @@ fun RenderReaction(reactionType: String) {
                 Text(
                     text = "\uD83D\uDC4E",
                     color = MaterialTheme.colorScheme.onBackground,
+                    fontFamily = EmojiFontFamily,
                     maxLines = 1,
                     fontSize = 22.sp,
                 )
@@ -79,6 +81,7 @@ fun RenderReaction(reactionType: String) {
                     Text(
                         reactionType,
                         color = MaterialTheme.colorScheme.onBackground,
+                        fontFamily = if (reactionType.startsWith(":")) null else EmojiFontFamily,
                         maxLines = 1,
                         fontSize = 22.sp,
                     )

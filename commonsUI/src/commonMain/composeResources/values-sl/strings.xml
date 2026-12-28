@@ -14018,4 +14018,14 @@
     <string name="modern_floating_bars_description">Prikaži zgornjo vrstico, zavihke vira in spodnjo vrstico kot zaobljene kapsule nad virom</string>
     <string name="modern_translucent_blur">Prosojnost in zameglitev</string>
     <string name="modern_translucent_blur_description">Naredi navigacijske vrstice prosojne z motno zameglitvijo, kjer je to podprto</string>
+    <string name="modern_ui_enabled">Sodoben vmesnik</string>
+    <string name="modern_ui_enabled_description">Glavno stikalo za lebdeče vrstice, motno zameglitev, obvestila v kapsuli in animirane zavihke</string>
+    <string name="modern_floating_toasts">Lebdeča obvestila v kapsuli</string>
+    <string name="modern_floating_toasts_description">Prikaži informativna obvestila kot kompaktne prosojne pasice namesto pogovornih oken</string>
+    <string name="modern_animated_tabs">Animirani zavihki in značke</string>
+    <string name="modern_animated_tabs_description">Dodaj mehak kapsulni kazalnik zavihkov in vzmetno animacijo pikic neprebranih elementov v spodnji vrstici</string>
+    <string name="modern_show_post_reactions">Vdelani odzivi ob objavah</string>
+    <string name="modern_show_post_reactions_description">Prikaži značke z emodžiji odzivov neposredno nad vrstico dejanj vsake objave</string>
+    <string name="quick_action_quote_text">Citiraj besedilo</string>
+    <string name="quote_select_text_hint">Izberite besedilo za citiranje</string>
 </resources>

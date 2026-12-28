@@ -45,11 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.back_to_top
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -169,6 +172,8 @@ private fun ReportToBackToTop(
  */
 @Composable
 fun BackToTopButton(state: BackToTopState) {
+    val display = LocalDisplaySettings.current
+    val modern = display.modernFloatingBars || display.modernTranslucentBlur
     AnimatedVisibility(
         visible = state.isVisible,
         enter = fadeIn() + scaleIn(),
@@ -176,10 +181,16 @@ fun BackToTopButton(state: BackToTopState) {
     ) {
         SmallFloatingActionButton(
             onClick = state::sendToTop,
+            modifier = if (modern) Modifier.modernChromeSurface(shape = CircleShape, isSecondaryPill = true, keepShape = true) else Modifier,
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = if (modern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            elevation = FloatingActionButtonDefaults.loweredElevation(),
+            elevation =
+                if (modern) {
+                    FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+                } else {
+                    FloatingActionButtonDefaults.loweredElevation()
+                },
         ) {
             Icon(
                 symbol = MaterialSymbols.ArrowUpward,

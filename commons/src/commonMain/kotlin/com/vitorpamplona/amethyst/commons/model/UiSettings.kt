@@ -100,10 +100,19 @@ data class UiSettings(
     val threadFocusedPostColor: ThreadLevelColor? = null,
     val modernFloatingBars: Boolean = DEFAULT_MODERN_FLOATING_BARS,
     val modernTranslucentBlur: Boolean = DEFAULT_MODERN_TRANSLUCENT_BLUR,
+    val modernUiEnabled: Boolean = DEFAULT_MODERN_UI_ENABLED,
+    val modernFloatingToasts: Boolean = DEFAULT_MODERN_FLOATING_TOASTS,
+    val modernAnimatedTabs: Boolean = DEFAULT_MODERN_ANIMATED_TABS,
+    val modernShowPostReactions: Boolean = DEFAULT_MODERN_SHOW_POST_REACTIONS,
 )
 
-const val DEFAULT_MODERN_FLOATING_BARS = false
-const val DEFAULT_MODERN_TRANSLUCENT_BLUR = false
+// shortcut: enabled by default for verification, flip DEFAULT_MODERN_UI_ENABLED back to false before shipping if opt-in is desired.
+const val DEFAULT_MODERN_UI_ENABLED = true
+const val DEFAULT_MODERN_FLOATING_BARS = true
+const val DEFAULT_MODERN_TRANSLUCENT_BLUR = true
+const val DEFAULT_MODERN_FLOATING_TOASTS = true
+const val DEFAULT_MODERN_ANIMATED_TABS = true
+const val DEFAULT_MODERN_SHOW_POST_REACTIONS = true
 
 const val DEFAULT_THREAD_COLORS_ENABLED = true
 const val DEFAULT_THREAD_LINE_GAP_DP = 3

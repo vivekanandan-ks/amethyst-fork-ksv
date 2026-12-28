@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">نوار بالا، زبانه‌های فید و نوار پایین را به‌صورت قرص‌های گرد و شناور روی فید نمایش دهید</string>
     <string name="modern_translucent_blur">شفافیت و محوشدگی</string>
     <string name="modern_translucent_blur_description">نوارهای پیمایش را در صورت پشتیبانی نیمه‌شفاف و دارای محوشدگی مات کنید</string>
+    <string name="modern_ui_enabled">رابط کاربری مدرن</string>
+    <string name="modern_ui_enabled_description">کلید اصلی برای نوارهای شناور، محوشدگی مات، اعلان‌های کپسولی و زبانه‌های متحرک</string>
+    <string name="modern_floating_toasts">اعلان‌های کپسولی شناور</string>
+    <string name="modern_floating_toasts_description">نمایش پیام‌های اطلاعاتی به صورت بنر کپسولی نیمه‌شفاف و فشرده به‌جای پنجره محاوره‌ای</string>
+    <string name="modern_animated_tabs">زبانه‌ها و نشان‌های متحرک</string>
+    <string name="modern_animated_tabs_description">افزودن نشانگر کپسولی نرم برای زبانه‌ها و انیمیشن فنری روی نقطه‌های خوانده‌نشده نوار پایین</string>
+    <string name="modern_show_post_reactions">واکنش‌های درون‌پستی</string>
+    <string name="modern_show_post_reactions_description">نمایش کپسول‌های ایموجی واکنش درست بالای نوار کنش‌های هر پست</string>
+    <string name="quick_action_quote_text">نقل‌قول متن</string>
+    <string name="quote_select_text_hint">متنی را برای نقل‌قول انتخاب کنید</string>
 </resources>

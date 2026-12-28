@@ -77,6 +77,7 @@ import com.vitorpamplona.amethyst.commons.model.dock.PanelId
 import com.vitorpamplona.amethyst.commons.ui.layouts.PaneSplitter
 import com.vitorpamplona.amethyst.commons.ui.layouts.verticalResizeCursor
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import kotlin.math.roundToInt
@@ -266,8 +267,11 @@ private fun DockSlotPane(
             scope,
             view,
             modifier = if (focused) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier,
+            focused = focused,
         )
-        HorizontalDivider(thickness = DividerThickness)
+        if (!LocalDisplaySettings.current.modernFloatingBars) {
+            HorizontalDivider(thickness = DividerThickness)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             controller.PanelContent(scope)
         }

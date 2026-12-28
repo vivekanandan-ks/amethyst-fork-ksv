@@ -30,6 +30,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
@@ -63,6 +65,8 @@ import com.vitorpamplona.amethyst.commons.ui.components.keyboardTabs
 import com.vitorpamplona.amethyst.commons.ui.feeds.ScrollStateKeys
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.zonedDrawerSwipeIfModal
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
@@ -130,16 +134,27 @@ fun MessagesTabHeader(
             // A primary row draws its indicator under the label only, not across the whole half of the
             // screen, and the unselected tab steps back to the placeholder gray so the selection reads
             // from the text itself instead of from a wide accent bar.
+            val selectedTab = pagerState.currentPage.coerceAtMost(lastTab)
             PrimaryTabRow(
                 containerColor = if (transparentTabs) Color.Transparent else MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
-                selectedTabIndex = pagerState.currentPage.coerceAtMost(lastTab),
+                selectedTabIndex = selectedTab,
                 // A third tab reaches the menu button at the end: keep its label clear of it.
                 modifier = if (tabs.size > 2) TabRowHeight.padding(end = Size40dp) else TabRowHeight,
+                indicator = {
+                    if (display.modernAnimatedTabs && display.modernFloatingBars) {
+                        ModernTabPillIndicator(selectedTab)
+                    } else {
+                        TabRowDefaults.PrimaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(selectedTab, matchContentSize = true),
+                        )
+                    }
+                },
                 divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
             ) {
                 tabs.forEachIndexed { index, tab ->
                     Tab(
+                        modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                         selected = pagerState.currentPage == index,
                         text = { Text(text = stringRes(tab.resource)) },
                         selectedContentColor = MaterialTheme.colorScheme.onBackground,

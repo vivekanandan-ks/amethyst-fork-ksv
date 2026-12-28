@@ -63,8 +63,10 @@ import com.vitorpamplona.amethyst.commons.resources.refresh
 import com.vitorpamplona.amethyst.commons.resources.route_notifications
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.feeds.ScrollStateKeys
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
 import com.vitorpamplona.amethyst.commons.ui.layouts.NotificationPanelWidth
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
 import com.vitorpamplona.amethyst.commons.ui.theme.Size12dp
@@ -130,13 +132,19 @@ fun NotificationSidePanel(
 
             // Activity counts: tapping the chart button on the left toggles the 7-day chart;
             // tapping an activity pill filters the column by that type.
-            SummaryBar(
-                state = accountViewModel.feedStates.notificationSummary,
-                typeFilter = typeFilter,
-                onTypeFilterChange = { typeFilter = it },
-            )
+            val display = LocalDisplaySettings.current
+            FloatingTabBarPill {
+                SummaryBar(
+                    state = accountViewModel.feedStates.notificationSummary,
+                    typeFilter = typeFilter,
+                    onTypeFilterChange = { typeFilter = it },
+                    transparent = display.modernFloatingBars || display.modernTranslucentBlur,
+                )
+            }
 
-            HorizontalDivider(thickness = DividerThickness)
+            if (!display.modernFloatingBars) {
+                HorizontalDivider(thickness = DividerThickness)
+            }
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 SingleNotificationsBody(

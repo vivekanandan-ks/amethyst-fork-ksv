@@ -12873,4 +12873,14 @@
     <string name="modern_floating_bars_description">Hiển thị thanh trên, tab bảng tin và thanh dưới dạng viên thuốc bo tròn nổi phía trên nội dung</string>
     <string name="modern_translucent_blur">Trong suốt và làm mờ</string>
     <string name="modern_translucent_blur_description">Làm mờ kính và trong suốt các thanh điều hướng ở nơi được hỗ trợ</string>
+    <string name="modern_ui_enabled">Giao diện hiện đại</string>
+    <string name="modern_ui_enabled_description">Công tắc chính cho thanh nổi, làm mờ kính, thông báo viên thuốc và tab chuyển động</string>
+    <string name="modern_floating_toasts">Thông báo viên thuốc nổi</string>
+    <string name="modern_floating_toasts_description">Hiển thị thông báo thông tin dạng băng rôn viên thuốc mờ nhỏ gọn thay vì hộp thoại</string>
+    <string name="modern_animated_tabs">Tab và huy hiệu chuyển động</string>
+    <string name="modern_animated_tabs_description">Thêm chỉ báo tab dạng viên nang mượt mà và hiệu ứng lò xo cho chấm chưa đọc ở thanh dưới</string>
+    <string name="modern_show_post_reactions">Biểu cảm trực tiếp trên bài đăng</string>
+    <string name="modern_show_post_reactions_description">Hiển thị các viên emoji biểu cảm ngay phía trên hàng thao tác của mỗi bài đăng</string>
+    <string name="quick_action_quote_text">Trích dẫn văn bản</string>
+    <string name="quote_select_text_hint">Chọn văn bản để trích dẫn</string>
 </resources>

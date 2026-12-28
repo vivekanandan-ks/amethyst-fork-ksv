@@ -23,4 +23,4 @@ package com.vitorpamplona.amethyst.commons.unicodeEmoji.ui
 import androidx.compose.ui.text.font.FontFamily
 
 // Android's own fallback already draws emoji in color.
-internal actual val EmojiFontFamily: FontFamily = FontFamily.Default
+actual val EmojiFontFamily: FontFamily = FontFamily.Default

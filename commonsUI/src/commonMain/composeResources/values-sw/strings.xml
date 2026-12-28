@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Elea upau wa juu, vichupo vya mlisho, na upau wa chini kama vidonge vilivyozungushwa juu ya mlisho</string>
     <string name="modern_translucent_blur">Uwazi na ukungu</string>
     <string name="modern_translucent_blur_description">Fanya pau za urambazaji ziwe na uwazi pamoja na ukungu inapowezekana</string>
+    <string name="modern_ui_enabled">Mwonekano wa kisasa</string>
+    <string name="modern_ui_enabled_description">Swichi kuu ya pau zinazoelea, ukungu wa kioo, arifa za vidonge na vichupo vyenye mwendo</string>
+    <string name="modern_floating_toasts">Arifa za vidonge zinazoelea</string>
+    <string name="modern_floating_toasts_description">Onyesha taarifa kama mabango mafupi ya vidonge visivyo na uwazi kamili badala ya visanduku</string>
+    <string name="modern_animated_tabs">Vichupo na beji zenye mwendo</string>
+    <string name="modern_animated_tabs_description">Ongeza kiashiria laini cha kapsuli kwenye vichupo na mwendo wa springi kwenye nukta za habari mpya chini</string>
+    <string name="modern_show_post_reactions">Miitikio ndani ya machapisho</string>
+    <string name="modern_show_post_reactions_description">Onyesha vidonge vya emoji za miitikio moja kwa moja juu ya safu ya vitendo ya kila chapisho</string>
+    <string name="quick_action_quote_text">Nukuu maandishi</string>
+    <string name="quote_select_text_hint">Chagua maandishi ya kunukuu</string>
 </resources>

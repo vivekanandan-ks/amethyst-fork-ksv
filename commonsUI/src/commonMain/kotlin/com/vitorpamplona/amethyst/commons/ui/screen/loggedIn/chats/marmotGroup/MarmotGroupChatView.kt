@@ -23,8 +23,6 @@ package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -81,9 +79,12 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberLongNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsMarmotGroup
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsOneOnOne
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
@@ -97,7 +98,6 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.Display
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.EditingMessageBanner
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.text.MentionPreservingInputTransformation
-import com.vitorpamplona.amethyst.commons.ui.theme.DoubleVertSpacer
 import com.vitorpamplona.amethyst.commons.ui.theme.EditFieldBorder
 import com.vitorpamplona.amethyst.commons.ui.theme.EditFieldModifier
 import com.vitorpamplona.amethyst.commons.ui.theme.EditFieldTrailingIconModifier
@@ -168,74 +168,64 @@ fun MarmotGroupChatView(
         }
     }
 
-    Column(Modifier.fillMaxHeight()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxHeight()
-                    .weight(1f, true),
-        ) {
-            // An unnamed group of two (White Noise's direct messages) is a 1:1 chat: drop the other
-            // person's name and picture from every bubble, as a NIP-17 conversation does. A named
-            // group is a group however few joined it yet, and its bubbles say who wrote them like
-            // cordn's and Concord's do (the first of a run of one author's messages only). Zero
-            // members means not loaded yet, so keep them.
-            val memberCount by chatroom.memberCount.collectAsStateWithLifecycle()
-            val groupName by chatroom.displayName.collectAsStateWithLifecycle()
-            CompositionLocalProvider(
-                LocalChatIsOneOnOne provides (memberCount in 1..2 && groupName.isNullOrBlank()),
-                LocalChatIsMarmotGroup provides true,
-            ) {
-                RefreshingChatroomFeedView(
-                    feedContentState = feedViewModel.feedState,
+    val outboundGate by chatroom.outboundGate.collectAsStateWithLifecycle()
+    val isOutOfSync by chatroom.isOutOfSync.collectAsStateWithLifecycle()
+    val awaitingReinvite by chatroom.awaitingReinvite.collectAsStateWithLifecycle()
+    val reInitialized by chatroom.isReInitialized.collectAsStateWithLifecycle()
+    val gate = outboundGate
+
+    ChatOverlayContainer(
+        bottomOverlay = {
+            // A member's post-quantum key changed or vanished: high severity, above the composer.
+            MarmotPqAlertBanner(nostrGroupId, accountViewModel, nav)
+            if (reInitialized) {
+                // A ReInit ended the group and this client does not follow it: frozen, history kept.
+                MarmotGroupNoticeRow(stringRes(Res.string.marmot_group_composer_reinitialized))
+            } else if (awaitingReinvite) {
+                MarmotGroupNoticeRow(stringRes(Res.string.marmot_awaiting_reinvite))
+            } else if (gate != null) {
+                MarmotGroupClosedComposer(gate)
+            } else {
+                if (isOutOfSync) {
+                    MarmotOutOfSyncBanner(nostrGroupId, accountViewModel)
+                }
+                MarmotGroupMessageComposer(
+                    nostrGroupId = nostrGroupId,
+                    newMessageModel = newMessageModel,
                     accountViewModel = accountViewModel,
                     nav = nav,
-                    routeForLastRead = marmotGroupLastReadRoute(nostrGroupId),
-                    onWantsToReply = { note -> newMessageModel.reply(note) },
-                    onWantsToEditDraft = { },
-                    onWantsToEditChatMessage = { note -> newMessageModel.editMarmotMessage(note) },
-                    // kind:1210 rows sit in the conversation in order but are
-                    // group-state captions rather than messages, so they get their
-                    // own centered style instead of a bubble.
-                    rowRenderer = remember(accountViewModel) { MarmotSystemRowRenderer(accountViewModel) },
+                    onMessageSent = {
+                        feedViewModel.feedState.sendToTop()
+                    },
                 )
             }
-        }
-
-        Spacer(modifier = DoubleVertSpacer)
-
-        // A durable outbound gate means the group takes no new work: an
-        // unresolved disband request, a SelfRemove already sent, a realized
-        // removal. Sending would throw behind it, so the composer is replaced
-        // by the reason rather than left there to fail on tap — the history
-        // stays readable either way, which is the point of a gate that is not
-        // a terminal state.
-        val outboundGate by chatroom.outboundGate.collectAsStateWithLifecycle()
-        val isOutOfSync by chatroom.isOutOfSync.collectAsStateWithLifecycle()
-        val awaitingReinvite by chatroom.awaitingReinvite.collectAsStateWithLifecycle()
-        val reInitialized by chatroom.isReInitialized.collectAsStateWithLifecycle()
-        val gate = outboundGate
-        // A member's post-quantum key changed or vanished: high severity, above the composer.
-        MarmotPqAlertBanner(nostrGroupId, accountViewModel, nav)
-        if (reInitialized) {
-            // A ReInit ended the group and this client does not follow it: frozen, history kept.
-            MarmotGroupNoticeRow(stringRes(Res.string.marmot_group_composer_reinitialized))
-        } else if (awaitingReinvite) {
-            MarmotGroupNoticeRow(stringRes(Res.string.marmot_awaiting_reinvite))
-        } else if (gate != null) {
-            MarmotGroupClosedComposer(gate)
-        } else {
-            if (isOutOfSync) {
-                MarmotOutOfSyncBanner(nostrGroupId, accountViewModel)
-            }
-            MarmotGroupMessageComposer(
-                nostrGroupId = nostrGroupId,
-                newMessageModel = newMessageModel,
+        },
+    ) { listContentPadding, dayIndicatorTopOffset ->
+        // An unnamed group of two (White Noise's direct messages) is a 1:1 chat: drop the other
+        // person's name and picture from every bubble, as a NIP-17 conversation does. A named
+        // group is a group however few joined it yet, and its bubbles say who wrote them like
+        // cordn's and Concord's do (the first of a run of one author's messages only). Zero
+        // members means not loaded yet, so keep them.
+        val memberCount by chatroom.memberCount.collectAsStateWithLifecycle()
+        val groupName by chatroom.displayName.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalChatIsOneOnOne provides (memberCount in 1..2 && groupName.isNullOrBlank()),
+            LocalChatIsMarmotGroup provides true,
+        ) {
+            RefreshingChatroomFeedView(
+                feedContentState = feedViewModel.feedState,
                 accountViewModel = accountViewModel,
                 nav = nav,
-                onMessageSent = {
-                    feedViewModel.feedState.sendToTop()
-                },
+                routeForLastRead = marmotGroupLastReadRoute(nostrGroupId),
+                onWantsToReply = { note -> newMessageModel.reply(note) },
+                onWantsToEditDraft = { },
+                onWantsToEditChatMessage = { note -> newMessageModel.editMarmotMessage(note) },
+                // kind:1210 rows sit in the conversation in order but are
+                // group-state captions rather than messages, so they get their
+                // own centered style instead of a bubble.
+                rowRenderer = remember(accountViewModel) { MarmotSystemRowRenderer(accountViewModel) },
+                contentPadding = listContentPadding,
+                dayIndicatorTopOffset = dayIndicatorTopOffset,
             )
         }
     }
@@ -310,6 +300,8 @@ fun MarmotGroupMessageComposer(
             )
         }
 
+        val display = LocalDisplaySettings.current
+        val modernField = display.modernFloatingBars || display.modernTranslucentBlur
         ThinPaddingTextField(
             state = newMessageModel.message,
             onTextChanged = { newMessageModel.onMessageChanged() },
@@ -317,7 +309,10 @@ fun MarmotGroupMessageComposer(
             inputTransformation = MentionPreservingInputTransformation,
             spellCheck = true,
             outputTransformation = rememberUrlUserTagOutputTransformation(),
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             shape = EditFieldBorder,
             placeholder = {
                 Text(
@@ -352,10 +347,19 @@ fun MarmotGroupMessageComposer(
                 }
             },
             colors =
-                TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
+                if (modernField) {
+                    TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                } else {
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                },
         )
     }
 }

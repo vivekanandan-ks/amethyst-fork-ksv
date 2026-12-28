@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
@@ -58,8 +60,10 @@ import com.vitorpamplona.amethyst.commons.ui.actions.uploads.TakeVideo
 import com.vitorpamplona.amethyst.commons.ui.actions.uploads.canCaptureFromCamera
 import com.vitorpamplona.amethyst.commons.ui.actions.uploads.rememberSharedMediaResolver
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernPrimaryFabSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.painterRes
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size26Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.Size55Modifier
@@ -149,6 +153,10 @@ fun NewVideoFeedButton(
         )
     }
 
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val fabModifier = Size55Modifier.modernPrimaryFabSurface()
+    val fabColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.primary
+    val fabElevation = if (translucent) FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else FloatingActionButtonDefaults.elevation()
     Column {
         AnimatedVisibility(
             visible = isOpen,
@@ -161,9 +169,10 @@ fun NewVideoFeedButton(
                         wantsToPostFromCamera = true
                         isOpen = false
                     },
-                    modifier = Size55Modifier,
+                    modifier = fabModifier,
                     shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = fabColor,
+                    elevation = fabElevation,
                 ) {
                     Icon(
                         symbol = MaterialSymbols.CameraAlt,
@@ -180,9 +189,10 @@ fun NewVideoFeedButton(
                         wantsToPostFromVideo = true
                         isOpen = false
                     },
-                    modifier = Size55Modifier,
+                    modifier = fabModifier,
                     shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = fabColor,
+                    elevation = fabElevation,
                 ) {
                     Icon(
                         symbol = MaterialSymbols.Videocam,
@@ -199,9 +209,10 @@ fun NewVideoFeedButton(
                         wantsToPostFromGallery = true
                         isOpen = false
                     },
-                    modifier = Size55Modifier,
+                    modifier = fabModifier,
                     shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = fabColor,
+                    elevation = fabElevation,
                 ) {
                     Icon(
                         symbol = MaterialSymbols.AddPhotoAlternate,
@@ -218,9 +229,10 @@ fun NewVideoFeedButton(
         FloatingActionButton(
             // With no camera (desktop), the gallery is the only choice: open it instead of a one-item menu.
             onClick = { if (canCaptureFromCamera) isOpen = !isOpen else wantsToPostFromGallery = true },
-            modifier = Size55Modifier,
+            modifier = fabModifier,
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
+            containerColor = fabColor,
+            elevation = fabElevation,
         ) {
             AnimatedVisibility(
                 visible = isOpen,

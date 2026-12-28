@@ -20,17 +20,33 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.navigation.bottombars
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.BottomAppBarDefaults.windowInsets
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
@@ -40,16 +56,25 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.browser.OmniboxInput
@@ -79,6 +104,7 @@ import com.vitorpamplona.amethyst.commons.ui.theme.Size25Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.Size27Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.onSurface65
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
+import kotlin.math.roundToInt
 
 /** Content height of the [AppBottomBar] (the 50.dp Column inside [RenderBottomMenu]),
  * exclusive of the system navigation-bar inset. Used by FAB callers that want to
@@ -202,6 +228,14 @@ internal fun FavoriteEntryIcon(
     }
 }
 
+private val FloatingPillInnerPadding = 4.dp
+private val FloatingSlotMaxWidth = 64.dp
+private val FloatingSlotMinTouchWidth = 48.dp
+private val FloatingScrollSlotWidth = 52.dp
+private val FloatingScrollFadeWidth = 18.dp
+private val FloatingIndicatorHeight = 36.dp
+private const val FLOATING_FIXED_MAX_ITEMS = 6
+
 @Composable
 private fun RenderBottomMenu(
     items: List<BottomBarEntry>,
@@ -216,36 +250,49 @@ private fun RenderBottomMenu(
     val floating = display.modernFloatingBars
     val translucent = display.modernTranslucentBlur
 
-    val outerModifier =
-        if (floating) {
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(windowInsets)
-                .consumeWindowInsets(windowInsets)
-                .padding(horizontal = FloatingBarEdgePadding)
-                .padding(bottom = FloatingBottomBarGap)
-                .modernChromeSurface(shape = FloatingTopPillShape)
-                .height(AppBottomBarHeight)
-        } else {
-            Modifier
-                .fillMaxWidth()
-                .let { if (translucent) it.modernChromeSurface(RectangleShape) else it.background(MaterialTheme.colorScheme.background) }
-                .windowInsetsPadding(windowInsets)
-                .consumeWindowInsets(windowInsets)
-                .height(AppBottomBarHeight)
+    if (floating) {
+        val slots =
+            buildList {
+                items.forEach { entry ->
+                    rememberBottomBarSlot(entry, favoritesById, accountViewModel)?.let(::add)
+                }
+            }
+        if (slots.isEmpty()) {
+            Spacer(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(windowInsets)
+                        .consumeWindowInsets(windowInsets),
+            )
+            return
         }
+        FloatingBottomPill(
+            slots = slots,
+            selectedRoute = selectedRoute,
+            animated = display.modernAnimatedTabs,
+            nav = nav,
+        )
+        return
+    }
+
+    val outerModifier =
+        Modifier
+            .fillMaxWidth()
+            .let { if (translucent) it.modernChromeSurface(RectangleShape) else it.background(MaterialTheme.colorScheme.background) }
+            .windowInsetsPadding(windowInsets)
+            .consumeWindowInsets(windowInsets)
+            .height(AppBottomBarHeight)
 
     Column(modifier = outerModifier) {
-        if (!floating) {
-            HorizontalDivider(
-                thickness = DividerThickness,
-            )
-        }
+        HorizontalDivider(
+            thickness = DividerThickness,
+        )
         NavigationBar(
             modifier = HorzPadding,
-            containerColor = if (floating || translucent) Color.Transparent else MaterialTheme.colorScheme.background,
+            containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.background,
             tonalElevation = Size0dp,
-            windowInsets = if (floating) WindowInsets(0, 0, 0, 0) else windowInsets,
+            windowInsets = windowInsets,
         ) {
             // Render in the user's saved order — built-ins, favorites and pinned groups interleaved.
             // Each entry resolves to a shared BottomBarSlot (route + icon), the same one the rail uses.
@@ -263,6 +310,146 @@ private fun RenderBottomMenu(
                     onClick = { nav(slot.route) },
                     colors = itemColors,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingBottomPill(
+    slots: List<BottomBarSlot>,
+    selectedRoute: Route?,
+    animated: Boolean,
+    nav: (Route) -> Unit,
+) {
+    val selectedIndex = slots.indexOfFirst { it.route == selectedRoute }
+    val indicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(windowInsets)
+                .consumeWindowInsets(windowInsets)
+                .padding(horizontal = FloatingBarEdgePadding)
+                .padding(bottom = FloatingBottomBarGap),
+        contentAlignment = Alignment.Center,
+    ) {
+        val availableInner = (maxWidth - FloatingPillInnerPadding * 2).coerceAtLeast(FloatingSlotMinTouchWidth)
+        val scrollable = slots.size > FLOATING_FIXED_MAX_ITEMS || (FloatingSlotMinTouchWidth * slots.size) > availableInner
+        val slotWidth =
+            if (scrollable) {
+                FloatingScrollSlotWidth
+            } else {
+                minOf(FloatingSlotMaxWidth, availableInner / slots.size)
+            }
+        val scrollState = rememberScrollState()
+        val slotWidthPx = with(density) { slotWidth.toPx() }
+        val innerPaddingPx = with(density) { FloatingPillInnerPadding.toPx() }
+        val maxWidthPx = with(density) { maxWidth.toPx() }
+        val fadePx = with(density) { FloatingScrollFadeWidth.toPx() }
+
+        LaunchedEffect(selectedIndex, scrollable, slotWidthPx, maxWidthPx, scrollState.maxValue) {
+            if (scrollable && selectedIndex >= 0 && maxWidthPx > 0f && scrollState.maxValue > 0) {
+                val target = (innerPaddingPx + selectedIndex * slotWidthPx - (maxWidthPx - slotWidthPx) / 2f).roundToInt()
+                scrollState.animateScrollTo(target.coerceIn(0, scrollState.maxValue))
+            }
+        }
+
+        val edgeFadeModifier =
+            if (scrollable && (scrollState.canScrollBackward || scrollState.canScrollForward)) {
+                Modifier
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        val frac = (fadePx / size.width).coerceIn(0.01f, 0.4f)
+                        val leftColor = if (scrollState.canScrollBackward) Color.Transparent else Color.Black
+                        val rightColor = if (scrollState.canScrollForward) Color.Transparent else Color.Black
+                        drawRect(
+                            brush =
+                                Brush.horizontalGradient(
+                                    0f to leftColor,
+                                    frac to Color.Black,
+                                    (1f - frac) to Color.Black,
+                                    1f to rightColor,
+                                ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+            } else {
+                Modifier
+            }
+
+        Box(
+            modifier =
+                Modifier
+                    .modernChromeSurface(shape = FloatingTopPillShape)
+                    .height(AppBottomBarHeight),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    edgeFadeModifier
+                        .let { if (scrollable) it.horizontalScroll(scrollState) else it }
+                        .padding(horizontal = FloatingPillInnerPadding)
+                        .height(AppBottomBarHeight),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (animated && selectedIndex >= 0) {
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = slotWidth * selectedIndex,
+                        animationSpec =
+                            spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        label = "BottomBarIndicator",
+                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset(x = indicatorOffset)
+                                .width(slotWidth)
+                                .height(FloatingIndicatorHeight)
+                                .padding(horizontal = 4.dp)
+                                .background(indicatorColor, FloatingTopPillShape),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxHeight().selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    slots.forEachIndexed { index, slot ->
+                        val selected = index == selectedIndex
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(slotWidth)
+                                    .fillMaxHeight()
+                                    .clip(FloatingTopPillShape)
+                                    .selectable(
+                                        selected = selected,
+                                        role = Role.Tab,
+                                        onClick = { nav(slot.route) },
+                                    ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!animated && selected) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .width(slotWidth)
+                                            .height(FloatingIndicatorHeight)
+                                            .padding(horizontal = 4.dp)
+                                            .background(indicatorColor, FloatingTopPillShape),
+                                )
+                            }
+                            slot.icon(selected)
+                        }
+                    }
+                }
             }
         }
     }
@@ -360,7 +547,23 @@ fun AddNotifIconIfNeeded(
 ) {
     val flow = accountViewModel.hasNewItems[route] ?: return
     val hasNewItems by flow.collectAsStateWithLifecycle()
-    if (hasNewItems) {
+    if (LocalDisplaySettings.current.modernAnimatedTabs) {
+        AnimatedVisibility(
+            visible = hasNewItems,
+            modifier = modifier,
+            enter =
+                scaleIn(
+                    animationSpec =
+                        spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                ) + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+        ) {
+            NotificationDotIcon(Modifier)
+        }
+    } else if (hasNewItems) {
         NotificationDotIcon(modifier)
     }
 }

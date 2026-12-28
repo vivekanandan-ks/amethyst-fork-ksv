@@ -72,6 +72,7 @@ import com.vitorpamplona.amethyst.commons.resources.favorite_apps_empty
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
@@ -104,7 +105,10 @@ fun FavoriteAppsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(stringRes(Res.string.favorite_apps)) })
+            TopAppBar(
+                title = { Text(stringRes(Res.string.favorite_apps)) },
+                modifier = Modifier.padding(top = LocalTopChromeStripHeight.current),
+            )
         },
         bottomBar = {
             AppBottomBar(Route.FavoriteApps, nav, accountViewModel) { route -> nav.navBottomBar(route) }

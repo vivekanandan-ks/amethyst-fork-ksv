@@ -142,12 +142,12 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.co
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.rememberToday
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.sameDayAs
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatFeedDayIndicator
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDayShownByFeed
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.observeUserNameByHex
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.ChatFileUploadDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.ChatFileUploadState
 import com.vitorpamplona.amethyst.commons.ui.stringRes
-import com.vitorpamplona.amethyst.commons.ui.theme.FeedPadding
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import com.vitorpamplona.amethyst.commons.ui.uploads.errorResource
 import com.vitorpamplona.amethyst.commons.util.deleteQuietly
@@ -464,130 +464,291 @@ private fun CordnGroupChat(
         },
         accountViewModel = accountViewModel,
         allowBarHide = false,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            // One clock for every divider in the room, so they cannot disagree.
-            val today = rememberToday()
+    ) {
+        // One clock for every divider in the room, so they cannot disagree.
+        val today = rememberToday()
 
-            // Reversed once, into a val: `asReversed()` is a view, and indexing it
-            // per item to find the neighbour is how a list like this quietly becomes
-            // quadratic. Hoisted out of the LazyColumn because the jump below needs to
-            // find a message's row by id.
-            val rows = remember(messages) { messages.asReversed() }
+        // Reversed once, into a val: `asReversed()` is a view, and indexing it
+        // per item to find the neighbour is how a list like this quietly becomes
+        // quadratic. Hoisted out of the LazyColumn because the jump below needs to
+        // find a message's row by id.
+        val rows = remember(messages) { messages.asReversed() }
 
-            // Membership and name changes, each above the message it came before. Placed once
-            // per change rather than searched per row.
-            val systemPlacement = remember(messages, systemEvents) { CordnSystemPlacement.of(messages, systemEvents) }
+        // Membership and name changes, each above the message it came before. Placed once
+        // per change rather than searched per row.
+        val systemPlacement = remember(messages, systemEvents) { CordnSystemPlacement.of(messages, systemEvents) }
 
-            // The oldest message this visit had not seen. Own traffic is excluded for
-            // the same reason unreadCount excludes it: a message of yours coming back
-            // as an echo is not news, and a divider above it would say it was.
-            val firstUnreadId =
-                remember(rows, unreadFrom, me) {
-                    unreadFrom?.let { readUpTo ->
-                        rows.lastOrNull { it.cursor > readUpTo && it.envelope.pubKey != me }?.envelope?.id
-                    }
-                }
-
-            val jumpTo: (HexKey) -> Unit = { id ->
-                val index = rows.indexOfFirst { it.envelope.id == id }
-                // Not found means the quoted message is older than what is loaded.
-                // Flashing nothing is better than scrolling somewhere arbitrary.
-                if (index >= 0) {
-                    highlighted = id
-                    scope.launch { listState.animateScrollToItem(index) }
+        // The oldest message this visit had not seen. Own traffic is excluded for
+        // the same reason unreadCount excludes it: a message of yours coming back
+        // as an echo is not news, and a divider above it would say it was.
+        val firstUnreadId =
+            remember(rows, unreadFrom, me) {
+                unreadFrom?.let { readUpTo ->
+                    rows.lastOrNull { it.cursor > readUpTo && it.envelope.pubKey != me }?.envelope?.id
                 }
             }
 
-            // Pinned messages sit above the conversation rather than inside it.
-            // A pin is a claim about a message's importance, not a message, and
-            // leaving it only in place means the thing someone pinned scrolls
-            // away exactly like everything else.
-            PinnedRibbon(
-                annotations = annotations,
-                scope = scope,
+        val jumpTo: (HexKey) -> Unit = { id ->
+            val index = rows.indexOfFirst { it.envelope.id == id }
+            // Not found means the quoted message is older than what is loaded.
+            // Flashing nothing is better than scrolling somewhere arbitrary.
+            if (index >= 0) {
+                highlighted = id
+                scope.launch { listState.animateScrollToItem(index) }
+            }
+        }
+
+        // The app's upload dialog, as Marmot, Concord, the DMs, minichat and Nests
+        // all use it. cordn keeps its own uploader behind it — encrypted blobs to
+        // Blossom, not a nostr media post — which is exactly how Marmot uses it too.
+        if (uploadState.multiOrchestrator != null) {
+            ChatFileUploadDialog(
+                state = uploadState,
+                title = { Text(cordnGroupTitle(name, room.gid, members, accountViewModel)) },
+                upload = {
+                    scope.launch {
+                        attaching = true
+                        attachError = null
+                        try {
+                            sendAttachment(uploader, services, accountViewModel, room, uploadState)
+                            // Only on success: a failed upload leaves the dialog up
+                            // with what you picked still in it, so retrying is one
+                            // tap rather than the picker again.
+                            uploadState.reset()
+                        } catch (e: Exception) {
+                            currentCoroutineContext().ensureActive()
+                            // A failed attachment left no trace anywhere; the
+                            // banner tells the person, this tells whoever has
+                            // to work out why.
+                            Log.w("CordnGroupChat", "attachment failed in ${room.gid}: ${e.message}", e)
+                            attachError = e.message ?: uploadFailed
+                        } finally {
+                            attaching = false
+                        }
+                    }
+                },
+                onCancel = uploadState::reset,
                 accountViewModel = accountViewModel,
                 nav = nav,
-                onJumpTo = jumpTo,
-            ) { message ->
-                trySend {
-                    it.post(
-                        gid = room.gid,
-                        pinTo = message.target(),
-                        pinOp = CordnMessageReferences.PinOp.REMOVE,
+                // cordn tells its blob host a fixed set of constants on purpose and
+                // its imeta tag has no field for a warning, so the switch would be
+                // a control with nowhere to put the answer.
+                showContentWarning = false,
+            )
+        }
+
+        // The same rule every other chat follows: your own message always
+        // pulls the view onto it, someone else's only while you are already
+        // at the bottom, and history you scrolled up to read is left alone.
+        val newest = rows.firstOrNull()?.envelope
+        AutoScrollToNewest(listState, newest?.id, mine = newest?.pubKey == me)
+
+        // The day of what is at the top, pinned the way the shared chat feed pins it:
+        // a pill over bubbles, a docked bar over compact lines, nothing in the open
+        // layout, whose stamps name the day themselves. Under a pinned day the stamps
+        // are the time of day (LocalChatDayShownByFeed, read by ChatTimestamp).
+        val chatLayout = LocalDisplaySettings.current.chatLayout
+        val pinsDay = chatLayout != ChatLayoutType.OPEN
+
+        ChatOverlayContainer(
+            topBanner = {
+                // Pinned messages sit above the conversation rather than inside it.
+                PinnedRibbon(
+                    annotations = annotations,
+                    scope = scope,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    onJumpTo = jumpTo,
+                ) { message ->
+                    trySend {
+                        it.post(
+                            gid = room.gid,
+                            pinTo = message.target(),
+                            pinOp = CordnMessageReferences.PinOp.REMOVE,
+                        )
+                    }
+                }
+            },
+            bottomOverlay = {
+                (attachError ?: sendError)?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
-            }
 
-            // The same rule every other chat follows: your own message always
-            // pulls the view onto it, someone else's only while you are already
-            // at the bottom, and history you scrolled up to read is left alone.
-            val newest = rows.firstOrNull()?.envelope
-            AutoScrollToNewest(listState, newest?.id, mine = newest?.pubKey == me)
+                // What is queued and not yet in the room: sending, held until the group catches up,
+                // being checked after a lost answer, or refused. Above the box, newest last.
+                runtime?.outbox(room.coordinatorPubKey)?.let { outbox ->
+                    val queued by outbox.entries.collectAsStateWithLifecycle()
+                    CordnPendingSends(
+                        entries = queued.filter { it.gid == room.gid },
+                        onCancel = { id -> scope.launch { outbox.cancel(id) } },
+                        onRetry = { id -> scope.launch { outbox.retry(id) } },
+                    )
+                }
 
-            // An empty room says so, the way every other chat crossfades a real empty
-            // state, but only once `restoreRoomState` has read the stored history: before
-            // that an empty list is a room still loading, and saying "No messages yet"
-            // there flashed the wrong thing for the second or two the read takes. A room
-            // that cannot reach its coordinator says so through the send banner below, on
-            // the action that actually needed it.
+                val replyPreview = replyingTo
+                if (replyPreview != null) {
+                    // The same quote block the bubbles use, so what you are answering looks
+                    // the same while you write it as it does once it is sent.
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            CordnQuotedMessage(
+                                parent = replyPreview,
+                                annotations = annotations,
+                                me = me,
+                                accountViewModel = accountViewModel,
+                                nav = nav,
+                                onClick = { jumpTo(replyPreview.envelope.id) },
+                            )
+                        }
+                        IconButton(onClick = { replyingTo = null }) {
+                            Icon(MaterialSymbols.Close, contentDescription = stringRes(Res.string.cancel))
+                        }
+                    }
+                }
+                if (editing != null) {
+                    ComposerBanner(
+                        label = stringRes(Res.string.cordn_action_editing),
+                        onCancel = {
+                            editing = null
+                            room.draft.value = ""
+                        },
+                    )
+                }
+
+                CordnTypingStrip(live.typing, accountViewModel)
+
+                CordnComposer(
+                    room = room,
+                    accountViewModel = accountViewModel,
+                    onUserEdit = { text -> liveLeases()?.typed(room.gid, text.isNotBlank()) },
+                    // Picking a file no longer sends it. A cordn attachment is encrypted,
+                    // uploaded and announced to the room in one irreversible action, so it
+                    // gets the same confirm-first treatment as anything else that cannot be
+                    // taken back.
+                    onAttach = { picked ->
+                        uploadState.load(picked.map { SelectedMedia(it.uri, it.mimeType ?: uploader.mimeType(it.uri)) }.toImmutableList())
+                    },
+                    // Recording no longer sends. It goes to the preview above the field,
+                    // where it can be played back, re-recorded or dropped first.
+                    pendingVoice = pendingVoice,
+                    onVoiceNote = { recording ->
+                        // Re-recording replaces what was there; the old file is a temp
+                        // file this screen owns, so it goes now rather than being leaked.
+                        pendingVoice?.file?.let(::discardRecording)
+                        pendingVoice = recording
+                    },
+                    onRemoveVoice = {
+                        pendingVoice?.file?.let(::discardRecording)
+                        pendingVoice = null
+                    },
+                    onCreatePoll = { showPollSheet = true },
+                    onCreateEvent = { showEventDialog = true },
+                    attaching = attaching,
+                    // The field hands its own text over rather than the screen reading
+                    // `room.draft`: the two are kept in step by a snapshot collector, which
+                    // settles a frame later, and a send must use what is on screen now.
+                    onSend = { typed ->
+                        val text = typed.trim()
+                        // cordn encrypts what it sends in its own library, past every shared check. Asked
+                        // before anything is cleared, so the text and the recording stay.
+                        if (accountViewModel.refusesSecretKey(text)) return@CordnComposer
+                        liveLeases()?.stopTyping(room.gid)
+
+                        val voice = pendingVoice
+                        if (voice != null) {
+                            pendingVoice = null
+                            room.draft.value = ""
+                            scope.launch {
+                                attaching = true
+                                attachError = null
+                                try {
+                                    sendVoiceNote(services, accountViewModel, room, voice, text)
+                                } catch (e: Exception) {
+                                    currentCoroutineContext().ensureActive()
+                                    Log.w("CordnGroupChat", "voice note failed in ${room.gid}: ${e.message}", e)
+                                    attachError = e.message ?: uploadFailed
+                                } finally {
+                                    attaching = false
+                                }
+                            }
+                            return@CordnComposer
+                        }
+
+                        if (text.isEmpty()) return@CordnComposer
+
+                        val reply = replyingTo
+                        val edit = editing
+                        room.draft.value = ""
+                        replyingTo = null
+                        editing = null
+
+                        scope.launch {
+                            // Queued (CordnOutbox): a message the group is not ready for waits in the
+                            // chat as pending and goes by itself once the group catches up, instead of
+                            // coming back to the box with an error.
+                            val outbox = runtime?.outbox(room.coordinatorPubKey)
+                            val sent =
+                                if (outbox == null) {
+                                    sendError = noSession
+                                    false
+                                } else {
+                                    val outbound = CordnMessageReferences.outbound(content = text, replyTo = reply?.target(), editTo = edit?.target())
+                                    outbox.enqueue(room.gid, outbound.kind, outbound.content, outbound.tags)
+                                    sendError = null
+                                    true
+                                }
+                            if (!sent) {
+                                // Hand the message back rather than lose it, and put
+                                // the reply or edit it belonged to back with it, so
+                                // trying again means pressing send and nothing else.
+                                room.draft.value = text
+                                replyingTo = reply
+                                editing = edit
+                            }
+                        }
+                    },
+                )
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
             when (cordnChatBody(rows.isEmpty(), historyLoaded)) {
                 CordnChatBody.LOADING -> {
-                    Box(Modifier.weight(1f)) { LoadingFeed() }
+                    Box(Modifier.fillMaxSize().padding(listContentPadding)) { LoadingFeed() }
                 }
 
                 CordnChatBody.EMPTY -> {
                     EmptyState(
                         title = stringRes(Res.string.cordn_chat_empty_title),
                         description = stringRes(Res.string.cordn_chat_empty_description),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxSize().padding(listContentPadding),
                     )
                 }
 
-                // The list below draws them.
                 CordnChatBody.MESSAGES -> {}
             }
 
-            // The day of what is at the top, pinned the way the shared chat feed pins it:
-            // a pill over bubbles, a docked bar over compact lines, nothing in the open
-            // layout, whose stamps name the day themselves. Under a pinned day the stamps
-            // are the time of day (LocalChatDayShownByFeed, read by ChatTimestamp).
-            val chatLayout = LocalDisplaySettings.current.chatLayout
-            val pinsDay = chatLayout != ChatLayoutType.OPEN
-
             CompositionLocalProvider(LocalChatDayShownByFeed provides pinsDay) {
                 Box(
-                    // No weight while the empty state holds the space, or the two would
-                    // split the screen and the placeholder would sit in half of it. The
-                    // side padding is the Box's, so the docked bar lines up with the
-                    // dividers in the list.
-                    modifier =
-                        if (rows.isEmpty()) {
-                            Modifier.fillMaxWidth()
-                        } else {
-                            Modifier.weight(1f).fillMaxWidth()
-                        }.padding(horizontal = 12.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                 ) {
                     val itemAnimations = rememberFeedItemAnimations(listState)
 
                     LazyColumn(
                         state = listState,
-                        // Anchored at the bottom like every other chat: a room opens on
-                        // its newest message. `messages` is oldest-first, so the rows
-                        // are reversed to match.
                         reverseLayout = true,
-                        contentPadding = FeedPadding,
-                        modifier = Modifier.keyboardScrollable(listState).then(if (rows.isEmpty()) Modifier.fillMaxWidth() else Modifier.fillMaxSize()),
+                        contentPadding = listContentPadding,
+                        modifier = Modifier.keyboardScrollable(listState).fillMaxSize(),
                     ) {
                         itemsIndexed(rows, key = { _, it -> it.envelope.id }) { index, message ->
-                            // `rows` runs newest-first and the list is reverse-laid-out,
-                            // so the next index is the older message and renders above.
                             val older = rows.getOrNull(index + 1)
                             val newer = rows.getOrNull(index - 1)
-
-                            // Send/arrival motion, as in the shared feed: a new row fades
-                            // in and the ones above slide to make room, so a sent message
-                            // enters instead of appearing.
                             val itemModifier =
                                 if (accountViewModel.settings.isPerformanceMode()) {
                                     Modifier
@@ -742,198 +903,12 @@ private fun CordnGroupChat(
                     // included (sameDayAs is false without an older row), which is what the
                     // indicator reads the list's geometry against.
                     if (pinsDay && rows.isNotEmpty()) {
-                        ChatFeedDayIndicator(listState, rows.size, docked = chatLayout == ChatLayoutType.COMPACT) { index ->
+                        ChatFeedDayIndicator(listState, rows.size, docked = chatLayout == ChatLayoutType.COMPACT, topOffset = dayIndicatorTopOffset) { index ->
                             rows.getOrNull(index)?.envelope?.createdAt
                         }
                     }
                 }
             }
-
-            (attachError ?: sendError)?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-            }
-
-            // The app's upload dialog, as Marmot, Concord, the DMs, minichat and Nests
-            // all use it. cordn keeps its own uploader behind it — encrypted blobs to
-            // Blossom, not a nostr media post — which is exactly how Marmot uses it too.
-            if (uploadState.multiOrchestrator != null) {
-                ChatFileUploadDialog(
-                    state = uploadState,
-                    title = { Text(cordnGroupTitle(name, room.gid, members, accountViewModel)) },
-                    upload = {
-                        scope.launch {
-                            attaching = true
-                            attachError = null
-                            try {
-                                sendAttachment(uploader, services, accountViewModel, room, uploadState)
-                                // Only on success: a failed upload leaves the dialog up
-                                // with what you picked still in it, so retrying is one
-                                // tap rather than the picker again.
-                                uploadState.reset()
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                // A failed attachment left no trace anywhere; the
-                                // banner tells the person, this tells whoever has
-                                // to work out why.
-                                Log.w("CordnGroupChat", "attachment failed in ${room.gid}: ${e.message}", e)
-                                attachError = e.message ?: uploadFailed
-                            } finally {
-                                attaching = false
-                            }
-                        }
-                    },
-                    onCancel = uploadState::reset,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                    // cordn tells its blob host a fixed set of constants on purpose and
-                    // its imeta tag has no field for a warning, so the switch would be
-                    // a control with nowhere to put the answer.
-                    showContentWarning = false,
-                )
-            }
-
-            // What is queued and not yet in the room: sending, held until the group catches up,
-            // being checked after a lost answer, or refused. Above the box, newest last.
-            runtime?.outbox(room.coordinatorPubKey)?.let { outbox ->
-                val queued by outbox.entries.collectAsStateWithLifecycle()
-                CordnPendingSends(
-                    entries = queued.filter { it.gid == room.gid },
-                    onCancel = { id -> scope.launch { outbox.cancel(id) } },
-                    onRetry = { id -> scope.launch { outbox.retry(id) } },
-                )
-            }
-
-            val replyPreview = replyingTo
-            if (replyPreview != null) {
-                // The same quote block the bubbles use, so what you are answering looks
-                // the same while you write it as it does once it is sent.
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        CordnQuotedMessage(
-                            parent = replyPreview,
-                            annotations = annotations,
-                            me = me,
-                            accountViewModel = accountViewModel,
-                            nav = nav,
-                            onClick = { jumpTo(replyPreview.envelope.id) },
-                        )
-                    }
-                    IconButton(onClick = { replyingTo = null }) {
-                        Icon(MaterialSymbols.Close, contentDescription = stringRes(Res.string.cancel))
-                    }
-                }
-            }
-            if (editing != null) {
-                ComposerBanner(
-                    label = stringRes(Res.string.cordn_action_editing),
-                    onCancel = {
-                        editing = null
-                        room.draft.value = ""
-                    },
-                )
-            }
-
-            CordnTypingStrip(live.typing, accountViewModel)
-
-            CordnComposer(
-                room = room,
-                accountViewModel = accountViewModel,
-                onUserEdit = { text -> liveLeases()?.typed(room.gid, text.isNotBlank()) },
-                // Picking a file no longer sends it. A cordn attachment is encrypted,
-                // uploaded and announced to the room in one irreversible action, so it
-                // gets the same confirm-first treatment as anything else that cannot be
-                // taken back.
-                onAttach = { picked ->
-                    uploadState.load(picked.map { SelectedMedia(it.uri, it.mimeType ?: uploader.mimeType(it.uri)) }.toImmutableList())
-                },
-                // Recording no longer sends. It goes to the preview above the field,
-                // where it can be played back, re-recorded or dropped first.
-                pendingVoice = pendingVoice,
-                onVoiceNote = { recording ->
-                    // Re-recording replaces what was there; the old file is a temp
-                    // file this screen owns, so it goes now rather than being leaked.
-                    pendingVoice?.file?.let(::discardRecording)
-                    pendingVoice = recording
-                },
-                onRemoveVoice = {
-                    pendingVoice?.file?.let(::discardRecording)
-                    pendingVoice = null
-                },
-                onCreatePoll = { showPollSheet = true },
-                onCreateEvent = { showEventDialog = true },
-                attaching = attaching,
-                // The field hands its own text over rather than the screen reading
-                // `room.draft`: the two are kept in step by a snapshot collector, which
-                // settles a frame later, and a send must use what is on screen now.
-                onSend = { typed ->
-                    val text = typed.trim()
-                    // cordn encrypts what it sends in its own library, past every shared check. Asked
-                    // before anything is cleared, so the text and the recording stay.
-                    if (accountViewModel.refusesSecretKey(text)) return@CordnComposer
-                    liveLeases()?.stopTyping(room.gid)
-
-                    val voice = pendingVoice
-                    if (voice != null) {
-                        pendingVoice = null
-                        room.draft.value = ""
-                        scope.launch {
-                            attaching = true
-                            attachError = null
-                            try {
-                                sendVoiceNote(services, accountViewModel, room, voice, text)
-                            } catch (e: Exception) {
-                                currentCoroutineContext().ensureActive()
-                                Log.w("CordnGroupChat", "voice note failed in ${room.gid}: ${e.message}", e)
-                                attachError = e.message ?: uploadFailed
-                            } finally {
-                                attaching = false
-                            }
-                        }
-                        return@CordnComposer
-                    }
-
-                    if (text.isEmpty()) return@CordnComposer
-
-                    val reply = replyingTo
-                    val edit = editing
-                    room.draft.value = ""
-                    replyingTo = null
-                    editing = null
-
-                    scope.launch {
-                        // Queued (CordnOutbox): a message the group is not ready for waits in the
-                        // chat as pending and goes by itself once the group catches up, instead of
-                        // coming back to the box with an error.
-                        val outbox = runtime?.outbox(room.coordinatorPubKey)
-                        val sent =
-                            if (outbox == null) {
-                                sendError = noSession
-                                false
-                            } else {
-                                val outbound = CordnMessageReferences.outbound(content = text, replyTo = reply?.target(), editTo = edit?.target())
-                                outbox.enqueue(room.gid, outbound.kind, outbound.content, outbound.tags)
-                                sendError = null
-                                true
-                            }
-                        if (!sent) {
-                            // Hand the message back rather than lose it, and put
-                            // the reply or edit it belonged to back with it, so
-                            // trying again means pressing send and nothing else.
-                            room.draft.value = text
-                            replyingTo = reply
-                            editing = edit
-                        }
-                    }
-                },
-            )
         }
     }
 }

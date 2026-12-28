@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -98,8 +100,12 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.BackToTopButton
 import com.vitorpamplona.amethyst.commons.ui.feeds.BackToTopState
 import com.vitorpamplona.amethyst.commons.ui.feeds.LocalBackToTop
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.apps.TabApps
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.bookmarks.BookmarkTabHeader
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.bookmarks.TabBookmarks
@@ -567,29 +573,41 @@ private fun RenderScreen(
 
     Column {
         ProfileHeader(baseUser, appRecommendations, externalIdentities, nav, accountViewModel)
-        SecondaryScrollableTabRow(
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            selectedTabIndex = pagerState.currentPage,
-            edgePadding = Size8dp,
-            modifier = tabRowModifier,
-            divider = { HorizontalDivider(thickness = DividerThickness) },
-        ) {
-            CreateAndRenderTabs(
-                baseUser,
-                pagerState,
-                visibleTabs,
-                threadsViewModel,
-                repliesViewModel,
-                mutualViewModel,
-                followsFeedViewModel,
-                followersFeedViewModel,
-                zapFeedViewModel,
-                bookmarksFeedViewModel,
-                galleryFeedViewModel,
-                reportsFeedViewModel,
-                accountViewModel,
-            )
+        val display = LocalDisplaySettings.current
+        val selectedTab = pagerState.currentPage.coerceIn(0, visibleTabs.lastIndex)
+        FloatingTabBarPill(modifier = tabRowModifier) {
+            SecondaryScrollableTabRow(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                selectedTabIndex = selectedTab,
+                edgePadding = Size8dp,
+                indicator = {
+                    if (display.modernAnimatedTabs && display.modernFloatingBars) {
+                        ModernTabPillIndicator(selectedTab, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                    } else {
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(selectedTab, matchContentSize = false),
+                        )
+                    }
+                },
+                divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider(thickness = DividerThickness) }),
+            ) {
+                CreateAndRenderTabs(
+                    baseUser,
+                    pagerState,
+                    visibleTabs,
+                    threadsViewModel,
+                    repliesViewModel,
+                    mutualViewModel,
+                    followsFeedViewModel,
+                    followersFeedViewModel,
+                    zapFeedViewModel,
+                    bookmarksFeedViewModel,
+                    galleryFeedViewModel,
+                    reportsFeedViewModel,
+                    accountViewModel,
+                )
+            }
         }
         HorizontalPager(
             state = pagerState,
@@ -764,10 +782,14 @@ private fun CreateAndRenderTabs(
     accountViewModel: AccountViewModel,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val floating = LocalDisplaySettings.current.modernFloatingBars
 
     visibleTabs.forEachIndexed { index, tab ->
         Tab(
+            modifier = if (floating) Modifier.clip(FloatingTopPillShape) else Modifier,
             selected = pagerState.currentPage == index,
+            selectedContentColor = MaterialTheme.colorScheme.primary,
+            unselectedContentColor = MaterialTheme.colorScheme.onBackground,
             onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
             text = {
                 when (tab) {

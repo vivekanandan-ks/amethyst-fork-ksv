@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Flosigi la supran breton, fluajn langetojn kaj malsupran breton kiel rondigitajn pilolojn super la fluo</string>
     <string name="modern_translucent_blur">Travidebleco kaj malklarigo</string>
     <string name="modern_translucent_blur_description">Fari navigbretojn duontravideblaj kun frosta malklarigo kie subtenate</string>
+    <string name="modern_ui_enabled">Moderna interfaco</string>
+    <string name="modern_ui_enabled_description">Ĉefa ŝaltilo por flosantaj bretoj, malklara fono, pilolaj atentigoj kaj animitaj langetoj</string>
+    <string name="modern_floating_toasts">Flosantaj pilolaj atentigoj</string>
+    <string name="modern_floating_toasts_description">Montri informajn sciigojn kiel kompaktajn duontravideblajn pilolajn rubandojn anstataŭ dialogoj</string>
+    <string name="modern_animated_tabs">Animitaj langetoj kaj insignoj</string>
+    <string name="modern_animated_tabs_description">Aldoni mildan kapsulan langet-indikilon kaj risortan animacion al nelegitaj punktoj en la malsupra breto</string>
+    <string name="modern_show_post_reactions">Enkonstruitaj afiŝaj reagoj</string>
+    <string name="modern_show_post_reactions_description">Montri reagajn emoĝiojn rekte super la agovico de ĉiu afiŝo</string>
+    <string name="quick_action_quote_text">Citi tekston</string>
+    <string name="quote_select_text_hint">Elektu tekston por citi</string>
 </resources>

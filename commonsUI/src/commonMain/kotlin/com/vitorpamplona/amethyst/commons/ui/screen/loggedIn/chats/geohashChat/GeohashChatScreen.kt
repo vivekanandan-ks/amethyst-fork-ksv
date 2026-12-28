@@ -91,6 +91,7 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.TopBarExtensible
 import com.vitorpamplona.amethyst.commons.ui.note.platform.LoadCityName
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatActingIdentities
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDisplayNameResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatReactOverride
@@ -235,9 +236,35 @@ private fun GeohashChatRoom(
         topBar = { GeohashChatTopBar(geohash, relays, nav) },
         accountViewModel = accountViewModel,
         allowBarHide = false,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePaddingSafe()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+    ) {
+        Box(Modifier.fillMaxSize().imePaddingSafe()) {
+            ChatOverlayContainer(
+                bottomOverlay = {
+                    if (newMessageModel.geohashTeleported) {
+                        TeleportIndicatorRow()
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GeohashIdentityAvatar(
+                            model = newMessageModel,
+                            accountViewModel = accountViewModel,
+                            onRequestPostAsSelf = { showPostAsSelfWarning = true },
+                        )
+                        // Nudge the field left into the composer's fixed 10dp inset so the picture sits close
+                        // to the field rather than across a wide gap.
+                        Box(Modifier.weight(1f).offset(x = (-4).dp)) {
+                            EditFieldRow(
+                                channelScreenModel = newMessageModel,
+                                accountViewModel = accountViewModel,
+                                onSendNewMessage = feedViewModel.feedState::sendToTop,
+                                nav = nav,
+                            )
+                        }
+                    }
+                },
+            ) { listContentPadding, dayIndicatorTopOffset ->
                 CompositionLocalProvider(
                     LocalChatShowSelfAuthorName provides true,
                     LocalChatSuppressGeohash provides geohash,
@@ -267,30 +294,8 @@ private fun GeohashChatRoom(
                         routeForLastRead = "Channel/geohash:$geohash",
                         onWantsToReply = newMessageModel::reply,
                         onWantsToEditDraft = {},
-                    )
-                }
-            }
-
-            if (newMessageModel.geohashTeleported) {
-                TeleportIndicatorRow()
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GeohashIdentityAvatar(
-                    model = newMessageModel,
-                    accountViewModel = accountViewModel,
-                    onRequestPostAsSelf = { showPostAsSelfWarning = true },
-                )
-                // Nudge the field left into the composer's fixed 10dp inset so the picture sits close
-                // to the field rather than across a wide gap.
-                Box(Modifier.weight(1f).offset(x = (-4).dp)) {
-                    EditFieldRow(
-                        channelScreenModel = newMessageModel,
-                        accountViewModel = accountViewModel,
-                        onSendNewMessage = feedViewModel.feedState::sendToTop,
-                        nav = nav,
+                        contentPadding = listContentPadding,
+                        dayIndicatorTopOffset = dayIndicatorTopOffset,
                     )
                 }
             }

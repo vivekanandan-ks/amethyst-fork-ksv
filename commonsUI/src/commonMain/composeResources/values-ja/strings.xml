@@ -12422,4 +12422,14 @@
     <string name="modern_floating_bars_description">上部バー、フィードタブ、下部バーをフィード上に浮かぶ角丸ピルとして表示します</string>
     <string name="modern_translucent_blur">透明とぼかし</string>
     <string name="modern_translucent_blur_description">対応環境でナビゲーションバーをすりガラス風の半透明ぼかしにします</string>
+    <string name="modern_ui_enabled">モダン UI</string>
+    <string name="modern_ui_enabled_description">フローティングバー、すりガラスぼかし、ピル通知、アニメーションタブの一括スイッチ</string>
+    <string name="modern_floating_toasts">フローティングピル通知</string>
+    <string name="modern_floating_toasts_description">お知らせをダイアログではなくコンパクトな半透明ピルバナーで表示します</string>
+    <string name="modern_animated_tabs">アニメーションタブとバッジ</string>
+    <string name="modern_animated_tabs_description">タブに柔らかいカプセルインジケーターを、下部バーの未読ドットにスプリングアニメーションを追加します</string>
+    <string name="modern_show_post_reactions">投稿内のリアクション表示</string>
+    <string name="modern_show_post_reactions_description">各投稿のアクション行のすぐ上にリアクション絵文字ピルを表示します</string>
+    <string name="quick_action_quote_text">テキストを引用</string>
+    <string name="quote_select_text_hint">引用するテキストを選択</string>
 </resources>

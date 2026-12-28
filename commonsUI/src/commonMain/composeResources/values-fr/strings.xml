@@ -12966,4 +12966,14 @@
     <string name="modern_floating_bars_description">Afficher la barre supérieure, les onglets du fil et la barre inférieure en pilules arrondies au-dessus du fil</string>
     <string name="modern_translucent_blur">Transparence et flou</string>
     <string name="modern_translucent_blur_description">Rendre les barres de navigation translucides avec un flou dépoli lorsqu'il est pris en charge</string>
+    <string name="modern_ui_enabled">Interface moderne</string>
+    <string name="modern_ui_enabled_description">Interrupteur principal pour les barres flottantes, le flou dépoli, les bulles et les onglets animés</string>
+    <string name="modern_floating_toasts">Notifications en pilule flottante</string>
+    <string name="modern_floating_toasts_description">Afficher les avis informatifs en bannières pilules translucides compactes plutôt qu'en boîtes de dialogue</string>
+    <string name="modern_animated_tabs">Onglets et badges animés</string>
+    <string name="modern_animated_tabs_description">Ajouter un indicateur d'onglet en capsule douce et une animation élastique sur les points non lus de la barre inférieure</string>
+    <string name="modern_show_post_reactions">Réactions intégrées aux publications</string>
+    <string name="modern_show_post_reactions_description">Afficher les pastilles emoji de réaction directement au-dessus de la barre d'actions de chaque publication</string>
+    <string name="quick_action_quote_text">Citer le texte</string>
+    <string name="quote_select_text_hint">Sélectionnez le texte à citer</string>
 </resources>

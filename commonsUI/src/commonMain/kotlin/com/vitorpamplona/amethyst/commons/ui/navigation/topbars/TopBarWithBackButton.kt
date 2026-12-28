@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.more_options
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.navigation.dock.ClaimPanelHeader
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ArrowBackIcon
@@ -69,7 +71,11 @@ fun TopBarWithBackButton(
 ) {
     // In a tab or a window of its own the strip or the title bar already names the screen, and there
     // is no back arrow: a bar holding nothing but that name again is left out.
-    if (nav.titleShownOutside() && actions === NoActions && menu == null) return
+    if (nav.titleShownOutside() && actions === NoActions && menu == null) {
+        val extraTop = LocalTopChromeStripHeight.current
+        if (extraTop > 0.dp) Spacer(Modifier.height(extraTop))
+        return
+    }
 
     val captionModifier = if (captionDescription != null) Modifier.semantics { contentDescription = captionDescription } else Modifier
     // In a dock panel (a pinned screen) the panel's header is this bar: the caption and its back

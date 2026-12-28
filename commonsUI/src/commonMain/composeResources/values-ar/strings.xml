@@ -15082,4 +15082,14 @@
     <string name="modern_floating_bars_description">إظهار الشريط العلوي وتبويبات الخلاصة والشريط السفلي ككبسولات مستديرة عائمة فوق المحتوى</string>
     <string name="modern_translucent_blur">الشفافية والتمويه</string>
     <string name="modern_translucent_blur_description">جعل أشرطة التنقل شبه شفافة مع تمويه ضبابي عند الدعم</string>
+    <string name="modern_ui_enabled">واجهة حديثة</string>
+    <string name="modern_ui_enabled_description">مفتاح رئيسي للأشرطة العائمة والتمويه الضبابي وإشعارات الكبسولة وعلامات التبويب المتحركة</string>
+    <string name="modern_floating_toasts">إشعارات كبسولة عائمة</string>
+    <string name="modern_floating_toasts_description">عرض الإشعارات المعلوماتية كشرائط كبسولة شفافة مدمجة بدلاً من النوافذ المنبثقة</string>
+    <string name="modern_animated_tabs">علامات تبويب وشارات متحركة</string>
+    <string name="modern_animated_tabs_description">إضافة مؤشر كبسولة ناعم لعلامات التبويب وحركة نابضية لنقاط عدم القراءة في الشريط السفلي</string>
+    <string name="modern_show_post_reactions">تفاعلات المنشورات المضمنة</string>
+    <string name="modern_show_post_reactions_description">عرض رموز التفاعل التعبيرية مباشرة فوق صف الإجراءات في كل منشور</string>
+    <string name="quick_action_quote_text">اقتباس نص</string>
+    <string name="quote_select_text_hint">اختر نصًا للاقتباس</string>
 </resources>

@@ -14018,4 +14018,14 @@
     <string name="modern_floating_bars_description">Wyświetlaj górny pasek, karty kanału i dolny pasek jako zaokrąglone pigułki nad treścią</string>
     <string name="modern_translucent_blur">Przezroczystość i rozmycie</string>
     <string name="modern_translucent_blur_description">Uczyń paski nawigacji półprzezroczystymi z matowym rozmyciem tam, gdzie jest to obsługiwane</string>
+    <string name="modern_ui_enabled">Nowoczesny interfejs</string>
+    <string name="modern_ui_enabled_description">Główny przełącznik dla pływających pasków, matowego rozmycia, powiadomień pigułkowych i animowanych kart</string>
+    <string name="modern_floating_toasts">Pływające powiadomienia pigułkowe</string>
+    <string name="modern_floating_toasts_description">Wyświetlaj informacje jako zwarte półprzezroczyste banery pigułkowe zamiast okien dialogowych</string>
+    <string name="modern_animated_tabs">Animowane karty i plakietki</string>
+    <string name="modern_animated_tabs_description">Dodaj miękki kapsułkowy wskaźnik kart i sprężystą animację kropek nieprzeczytanych na dolnym pasku</string>
+    <string name="modern_show_post_reactions">Reakcje bezpośrednio przy postach</string>
+    <string name="modern_show_post_reactions_description">Pokazuj pastylki z emoji reakcji bezpośrednio nad paskiem akcji każdego posta</string>
+    <string name="quick_action_quote_text">Cytuj tekst</string>
+    <string name="quote_select_text_hint">Zaznacz tekst do zacytowania</string>
 </resources>

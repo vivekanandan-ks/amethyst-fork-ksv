@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.chats.ui.ChannelFabColumn
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
@@ -41,6 +43,7 @@ import com.vitorpamplona.amethyst.commons.resources.route_messages
 import com.vitorpamplona.amethyst.commons.ui.insets.imePaddingSafe
 import com.vitorpamplona.amethyst.commons.ui.layouts.HorizontalTwoPane
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.layouts.WidthClass
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.DetailPaneNav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
@@ -80,12 +83,16 @@ fun MessagesTwoPane(
     // screen stays composed (window resize, the notification panel docking/undocking).
     val split = listDetailSplit(widthSizeClass, paneWidth)
 
+    val showTopBar = !LocalScreenLayout.current.isLargeScreen || nav.canPop()
+    // When the desktop tab strip overlays the pane and this screen has no top bar, clear its height.
+    val stripTop = if (showTopBar) 0.dp else LocalTopChromeStripHeight.current
+
     Scaffold(
         modifier = Modifier.imePaddingSafe(),
         topBar = {
             // A large-screen shell already names the screen in its rail or drawer, and search
             // can't read encrypted DMs yet, so the bar only stays to hold a back arrow.
-            if (!LocalScreenLayout.current.isLargeScreen || nav.canPop()) {
+            if (showTopBar) {
                 // No seed: NIP-17 messages are encrypted, so no relay can search them and no kind
                 // window would return anything the reader could read.
                 UserDrawerSearchTopBar(accountViewModel, nav, null) {
@@ -104,71 +111,79 @@ fun MessagesTwoPane(
             }
         },
     ) { padding ->
-        HorizontalTwoPane(
-            first = {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomEnd) {
-                    // Joined groups' rosters + previews are kept live by the always-on state + preview
-                    // subs (mounted at LoggedInPage), so no per-screen group subscription is needed here.
+        CompositionLocalProvider(LocalTopChromeStripHeight provides 0.dp) {
+            HorizontalTwoPane(
+                first = {
+                    Box(Modifier.fillMaxSize().padding(padding).padding(top = stripTop), contentAlignment = Alignment.BottomEnd) {
+                        // Joined groups' rosters + previews are kept live by the always-on state + preview
+                        // subs (mounted at LoggedInPage), so no per-screen group subscription is needed here.
 
-                    // Pre-warm NIP-11 for joined groups' host relays so the relay-signed check is a
-                    // cache hit when those groups surface in discovery or any gated surface.
-                    WarmJoinedRelayGroupNip11(accountViewModel)
+                        // Pre-warm NIP-11 for joined groups' host relays so the relay-signed check is a
+                        // cache hit when those groups surface in discovery or any gated surface.
+                        WarmJoinedRelayGroupNip11(accountViewModel)
 
-                    // The inline-vs-grouped NIP-29 preference lives in Settings › Messages; joined
-                    // groups (or per-relay rows in grouped mode) are woven into the list itself.
-                    ChatroomList(
-                        knownFeedContentState,
-                        newFeedContentState,
-                        accountViewModel,
-                        twoPaneNav,
-                    )
+                        // The inline-vs-grouped NIP-29 preference lives in Settings › Messages; joined
+                        // groups (or per-relay rows in grouped mode) are woven into the list itself.
+                        ChatroomList(
+                            knownFeedContentState,
+                            newFeedContentState,
+                            accountViewModel,
+                            twoPaneNav,
+                        )
 
-                    Box(Modifier.padding(Size20dp), contentAlignment = Alignment.Center) {
-                        ChannelFabColumn(nav)
+                        Box(Modifier.padding(Size20dp), contentAlignment = Alignment.Center) {
+                            ChannelFabColumn(nav)
+                        }
                     }
-                }
-            },
-            second = {
-                // Consumed as well as applied: the emoji panel docks inside this pane and would pad
-                // the navigation bar the Scaffold's padding already holds.
-                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-                    twoPaneNav.innerNav.value?.let {
-                        PaneScopedChat(it) {
-                            when (it) {
-                                is Route.Room -> {
-                                    ChatroomView(
-                                        room = it.toKey(),
-                                        accountViewModel = accountViewModel,
-                                        draftMessage = it.message,
-                                        replyToNote = it.replyId,
-                                        editFromDraft = it.draftId,
-                                        expiresDays = it.expiresDays,
-                                        nav = nav,
-                                    )
-                                }
+                },
+                second = {
+                    // Consumed as well as applied: the emoji panel docks inside this pane and would pad
+                    // the navigation bar the Scaffold's padding already holds.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                            .padding(top = stripTop)
+                            .consumeWindowInsets(padding),
+                    ) {
+                        twoPaneNav.innerNav.value?.let {
+                            PaneScopedChat(it) {
+                                when (it) {
+                                    is Route.Room -> {
+                                        ChatroomView(
+                                            room = it.toKey(),
+                                            accountViewModel = accountViewModel,
+                                            draftMessage = it.message,
+                                            replyToNote = it.replyId,
+                                            editFromDraft = it.draftId,
+                                            expiresDays = it.expiresDays,
+                                            nav = nav,
+                                        )
+                                    }
 
-                                is Route.PublicChatChannel -> {
-                                    PublicChatChannelView(
-                                        channelId = it.id,
-                                        accountViewModel = accountViewModel,
-                                        nav = nav,
-                                    )
-                                }
+                                    is Route.PublicChatChannel -> {
+                                        PublicChatChannelView(
+                                            channelId = it.id,
+                                            accountViewModel = accountViewModel,
+                                            nav = nav,
+                                        )
+                                    }
 
-                                else -> {
-                                    // The other chats bring their own top bar (members, pins, join), so
-                                    // they render as full screens. The pane consumed the Messages top
-                                    // bar's insets above, so theirs don't add the status bar again.
-                                    ChatDetailPane(it, accountViewModel, detailNav)
+                                    else -> {
+                                        // The other chats bring their own top bar (members, pins, join), so
+                                        // they render as full screens. The pane consumed the Messages top
+                                        // bar's insets above, so theirs don't add the status bar again.
+                                        ChatDetailPane(it, accountViewModel, detailNav)
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            },
-            splitFraction = split.fraction,
-            modifier = Modifier.fillMaxSize(),
-            onDividerDrag = split.onDrag,
-        )
+                },
+                splitFraction = split.fraction,
+                modifier = Modifier.fillMaxSize(),
+                onDividerDrag = split.onDrag,
+            )
+        }
     }
 }

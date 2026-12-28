@@ -20,6 +20,7 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -55,6 +57,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.theme.isLight
 
 private val MenuShape = RoundedCornerShape(20.dp)
 private val MenuSectionShape = RoundedCornerShape(14.dp)
@@ -88,6 +92,16 @@ fun RoundedDropdownMenu(
     properties: PopupProperties = PopupProperties(focusable = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
+    val border =
+        if (translucent) {
+            val rimColor = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rimColor)
+        } else {
+            null
+        }
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -95,7 +109,8 @@ fun RoundedDropdownMenu(
         offset = offset,
         properties = properties,
         shape = MenuShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = containerColor,
+        border = border,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = MenuSidePadding),
@@ -109,9 +124,16 @@ fun RoundedDropdownMenu(
 /** One group of related rows in a [RoundedDropdownMenu], as [M3ActionSection] is in the dialog. */
 @Composable
 fun RoundedMenuSection(content: @Composable ColumnScope.() -> Unit) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val color =
+        if (translucent) {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     Surface(
         shape = MenuSectionShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = color,
     ) {
         Column(Modifier.padding(MenuSectionPadding)) {
             content()
@@ -130,10 +152,21 @@ val RoundedMenuItemModifier = Modifier.clip(MenuItemShape)
  */
 @Composable
 fun RoundedMenuSurface(content: @Composable ColumnScope.() -> Unit) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    val color = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
+    val border =
+        if (translucent) {
+            val rimColor = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rimColor)
+        } else {
+            null
+        }
     Surface(
         shape = MenuShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 3.dp,
+        color = color,
+        shadowElevation = if (translucent) 2.dp else 3.dp,
+        border = border,
     ) {
         Column(
             modifier =

@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Αιώρηση της πάνω μπάρας, των καρτελών ροής και της κάτω μπάρας ως στρογγυλεμένα χάπια πάνω από τη ροή</string>
     <string name="modern_translucent_blur">Διαφάνεια και θόλωμα</string>
     <string name="modern_translucent_blur_description">Ημιδιαφανείς μπάρες πλοήγησης με παγωμένο θόλωμα όπου υποστηρίζεται</string>
+    <string name="modern_ui_enabled">Μοντέρνα διεπαφή</string>
+    <string name="modern_ui_enabled_description">Κύριος διακόπτης για αιωρούμενες μπάρες, θόλωμα, ειδοποιήσεις σε κάψουλα και κινούμενες καρτέλες</string>
+    <string name="modern_floating_toasts">Αιωρούμενες ειδοποιήσεις κάψουλας</string>
+    <string name="modern_floating_toasts_description">Εμφάνιση ενημερωτικών ειδοποιήσεων ως συμπαγή ημιδιαφανή banner κάψουλας αντί για παράθυρα διαλόγου</string>
+    <string name="modern_animated_tabs">Κινούμενες καρτέλες και σήματα</string>
+    <string name="modern_animated_tabs_description">Προσθήκη απαλής ένδειξης κάψουλας στις καρτέλες και ελαστικής κίνησης στις κουκκίδες αδιάβαστων της κάτω μπάρας</string>
+    <string name="modern_show_post_reactions">Ενσωματωμένες αντιδράσεις αναρτήσεων</string>
+    <string name="modern_show_post_reactions_description">Εμφάνιση εικονιδίων emoji αντιδράσεων ακριβώς πάνω από τη γραμμή ενεργειών κάθε ανάρτησης</string>
+    <string name="quick_action_quote_text">Παράθεση κειμένου</string>
+    <string name="quote_select_text_hint">Επιλέξτε κείμενο για παράθεση</string>
 </resources>

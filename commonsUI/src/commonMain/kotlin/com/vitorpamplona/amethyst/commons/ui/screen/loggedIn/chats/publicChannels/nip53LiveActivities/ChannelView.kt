@@ -20,16 +20,10 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.dal.ChannelFeedViewModel
 import com.vitorpamplona.amethyst.commons.model.Note
@@ -38,6 +32,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadLiveActivityChannel
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
@@ -47,7 +42,6 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.ChannelNewMessageViewModel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.EditFieldRow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.nests.room.lobby.NestJoinCard
-import com.vitorpamplona.amethyst.commons.ui.theme.DoubleVertSpacer
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip01Core.core.Address
 
@@ -126,44 +120,39 @@ fun LiveActivityChannelView(
     WatchLifecycleAndUpdateModel(feedViewModel)
     ChannelFilterAssemblerSubscription(channel, accountViewModel.dataSources().channel, accountViewModel)
 
-    Column(Modifier.fillMaxHeight()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxHeight()
-                    .padding(vertical = 0.dp)
-                    .weight(1f, true),
-        ) {
+    ChatOverlayContainer(
+        topBanner = {
             ShowVideoStreaming(channel, accountViewModel)
             NestJoinCard(channel, accountViewModel, nav)
             LiveStreamTopZappers(channel, accountViewModel, nav)
             LiveStreamGoalHeader(channel, accountViewModel, nav)
-            // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
-            val channelState by channel
-                .flow()
-                .metadata.stateFlow
-                .collectAsStateWithLifecycle()
-            val vouches = remember(channelState) { ChatRoomVouches(setOf(channel.address.pubKeyHex) + channel.participantKeys()) }
-            RefreshingChatroomFeedView(
-                feedContentState = feedViewModel.feedState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                routeForLastRead = "Channel/${channel.address.toValue()}",
-                avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
-                onWantsToEditDraft = newPostModel::editFromDraft,
-                collapseOutsideNetwork = vouches,
+        },
+        bottomOverlay = {
+            EditFieldRow(
+                newPostModel,
+                accountViewModel,
+                onSendNewMessage = feedViewModel.feedState::sendToTop,
+                nav,
             )
-        }
-
-        Spacer(modifier = DoubleVertSpacer)
-
-        // LAST ROW
-        EditFieldRow(
-            newPostModel,
-            accountViewModel,
-            onSendNewMessage = feedViewModel.feedState::sendToTop,
-            nav,
+        },
+    ) { listContentPadding, dayIndicatorTopOffset ->
+        // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
+        val channelState by channel
+            .flow()
+            .metadata.stateFlow
+            .collectAsStateWithLifecycle()
+        val vouches = remember(channelState) { ChatRoomVouches(setOf(channel.address.pubKeyHex) + channel.participantKeys()) }
+        RefreshingChatroomFeedView(
+            feedContentState = feedViewModel.feedState,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            routeForLastRead = "Channel/${channel.address.toValue()}",
+            avoidDraft = newPostModel.draftTag,
+            onWantsToReply = newPostModel::reply,
+            onWantsToEditDraft = newPostModel::editFromDraft,
+            collapseOutsideNetwork = vouches,
+            contentPadding = listContentPadding,
+            dayIndicatorTopOffset = dayIndicatorTopOffset,
         )
     }
 }

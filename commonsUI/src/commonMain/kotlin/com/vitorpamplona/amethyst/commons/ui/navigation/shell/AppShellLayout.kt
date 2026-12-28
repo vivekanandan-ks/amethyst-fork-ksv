@@ -48,6 +48,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -64,6 +66,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
@@ -76,8 +79,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DockStripWidth
 import com.vitorpamplona.amethyst.commons.ui.layouts.DrawerWidthRange
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTitleBarOverlay
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.layouts.MIN_CENTER_PANE_DP
 import com.vitorpamplona.amethyst.commons.ui.layouts.NavigationStyle
 import com.vitorpamplona.amethyst.commons.ui.layouts.NotificationPanelWidth
@@ -102,8 +107,11 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.navs.DrawerSwipeClaims
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.LocalDrawerSwipeClaims
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.Nav
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
@@ -254,9 +262,12 @@ fun AppShellLayout(
 
     // Sheet content
     if (openAccountSwitcherBottomSheet) {
+        val translucentSheet = LocalDisplaySettings.current.modernTranslucentBlur
+        val scheme = MaterialTheme.colorScheme
         ModalBottomSheet(
             onDismissRequest = dismissSheet,
             sheetState = sheetState,
+            containerColor = if (translucentSheet) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerLow,
         ) {
             accountSwitcherContent(pendingAfterSwitchRoute, dismissSheet)
         }
@@ -310,27 +321,35 @@ private fun ModalDrawerShell(
         )
 
     val showRail = LocalScreenLayout.current.navigationStyle == NavigationStyle.NAV_RAIL
+    val display = LocalDisplaySettings.current
+    val useDrawerBlur = display.modernTranslucentBlur && !display.performanceMode
+    val drawerHazeState = if (useDrawerBlur) rememberHazeState() else null
 
     ModalNavigationDrawer(
         drawerState = nav.drawerState,
         gesturesEnabled = drawerGesturesEnabled,
         drawerContent = {
-            drawer()
+            CompositionLocalProvider(LocalChromeHazeState provides drawerHazeState) {
+                drawer()
+            }
             PlatformBackHandler(enabled = nav.drawerState.isOpen, nav::closeDrawer)
         },
         content = {
-            CompositionLocalProvider(LocalDrawerSwipeClaims provides swipeClaims) {
-                if (showRail) {
-                    MultiPaneShell(
-                        accountViewModel = accountViewModel,
-                        nav = nav,
-                        resizableLeading = false,
-                        leading = { AppNavigationRail(nav, accountViewModel) },
-                        topStrip = null,
-                        content = content,
-                    )
-                } else {
-                    content()
+            val contentModifier = if (drawerHazeState != null) Modifier.hazeSource(drawerHazeState) else Modifier
+            Box(contentModifier) {
+                CompositionLocalProvider(LocalDrawerSwipeClaims provides swipeClaims) {
+                    if (showRail) {
+                        MultiPaneShell(
+                            accountViewModel = accountViewModel,
+                            nav = nav,
+                            resizableLeading = false,
+                            leading = { AppNavigationRail(nav, accountViewModel) },
+                            topStrip = null,
+                            content = content,
+                        )
+                    } else {
+                        content()
+                    }
                 }
             }
         },
@@ -486,20 +505,49 @@ private fun MultiPaneShell(
             VerticalDivider(thickness = DividerThickness)
         }
 
-        Column(
+        val display = LocalDisplaySettings.current
+        val overlayTabStrip = topStrip != null && display.modernTranslucentBlur && !display.performanceMode
+        val centerModifier =
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .then(if (dock != null) Modifier.unfocusDockOnPress(dock) else Modifier),
-        ) {
-            if (topStrip != null) {
-                // Right of the drawer only, which is what sits under macOS's traffic lights.
-                Box(Modifier.consumeWindowInsets(PaddingValues(top = LocalTitleBarOverlay.current))) { topStrip() }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (dock != null) Modifier.dockCenterZone(dock) else Modifier)) {
-                // The content takes back the window-controls inset itself (see AppShellLayout).
-                content()
+                .then(if (dock != null) Modifier.unfocusDockOnPress(dock) else Modifier)
+        if (overlayTabStrip) {
+            val stripHazeState = rememberHazeState()
+            var stripHeightPx by remember { mutableIntStateOf(0) }
+            val stripHeight = with(LocalDensity.current) { stripHeightPx.toDp() }
+            Box(centerModifier.then(if (dock != null) Modifier.dockCenterZone(dock) else Modifier)) {
+                Box(Modifier.fillMaxSize().hazeSource(stripHazeState)) {
+                    CompositionLocalProvider(LocalTopChromeStripHeight provides stripHeight) {
+                        // The content takes back the window-controls inset itself (see AppShellLayout).
+                        content()
+                    }
+                }
                 if (dock != null) DockOverlayLayer(dock, layout, accountViewModel, panelNav)
+                // Right of the drawer only, which is what sits under macOS's traffic lights.
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .consumeWindowInsets(PaddingValues(top = LocalTitleBarOverlay.current))
+                        .onSizeChanged { stripHeightPx = it.height },
+                ) {
+                    CompositionLocalProvider(LocalChromeHazeState provides stripHazeState) {
+                        topStrip()
+                    }
+                }
+            }
+        } else {
+            Column(centerModifier) {
+                if (topStrip != null) {
+                    // Right of the drawer only, which is what sits under macOS's traffic lights.
+                    Box(Modifier.consumeWindowInsets(PaddingValues(top = LocalTitleBarOverlay.current))) { topStrip() }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().then(if (dock != null) Modifier.dockCenterZone(dock) else Modifier)) {
+                    // The content takes back the window-controls inset itself (see AppShellLayout).
+                    content()
+                    if (dock != null) DockOverlayLayer(dock, layout, accountViewModel, panelNav)
+                }
             }
         }
 

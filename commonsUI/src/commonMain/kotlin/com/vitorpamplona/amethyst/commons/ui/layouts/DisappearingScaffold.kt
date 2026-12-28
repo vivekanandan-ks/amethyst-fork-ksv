@@ -24,11 +24,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.HorizontalDivider
@@ -157,10 +160,11 @@ fun DisappearingScaffold(
         } else {
             Modifier.windowInsetsPadding(imeInsets)
         }
+    val topStripHeight = LocalTopChromeStripHeight.current
     val rootModifier =
         baseModifier
             // systemBars (not just statusBars) so a desktop window's caption bar is respected too.
-            .let { if (topBar == null) it.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)) else it }
+            .let { if (topBar == null) it.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)).padding(top = topStripHeight) else it }
             .let { if (bottomBar == null) it.navigationBarsPadding() else it }
 
     Surface(
@@ -195,6 +199,7 @@ private fun ScaffoldLayout(
     val nativeBar = LocalNativeBottomBar.current
     val display = LocalDisplaySettings.current
     val floatingBars = display.modernFloatingBars
+    val topStripHeight = LocalTopChromeStripHeight.current
     val useHaze = display.modernTranslucentBlur && !display.performanceMode
     val hazeState = if (useHaze) rememberHazeState() else null
     val outerViewport = LocalZoomViewport.current
@@ -207,13 +212,17 @@ private fun ScaffoldLayout(
         val topPlaceable =
             topBar?.let { bar ->
                 subcompose(DisappearingSlot.Top) {
-                    CompositionLocalProvider(LocalChromeHazeState provides hazeState) {
+                    CompositionLocalProvider(
+                        LocalChromeHazeState provides hazeState,
+                        LocalTopChromeStripHeight provides 0.dp,
+                    ) {
                         Column(
                             modifier =
                                 Modifier.graphicsLayer {
                                     translationY = state.topHeightOffset
                                 },
                         ) {
+                            if (topStripHeight > 0.dp) Spacer(Modifier.height(topStripHeight))
                             bar()
                             if (!floatingBars) {
                                 HorizontalDivider(thickness = DividerThickness)
@@ -227,13 +236,15 @@ private fun ScaffoldLayout(
         val fabPlaceable =
             if (floatingButton != null || backToTop != null) {
                 subcompose(DisappearingSlot.Fab) {
-                    FloatingButtonHolder(state = state) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(FabStackSpacing),
-                        ) {
-                            if (backToTop != null) BackToTopButton(backToTop)
-                            floatingButton?.invoke()
+                    CompositionLocalProvider(LocalChromeHazeState provides hazeState) {
+                        FloatingButtonHolder(state = state) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(FabStackSpacing),
+                            ) {
+                                if (backToTop != null) BackToTopButton(backToTop)
+                                floatingButton?.invoke()
+                            }
                         }
                     }
                 }.firstOrNull()?.measure(looseConstraints)
@@ -297,14 +308,20 @@ private fun ScaffoldLayout(
         val contentPlaceable =
             subcompose(DisappearingSlot.Content) {
                 // Only content sits inside hazeSource; bars sit outside so they never capture themselves.
-                val contentModifier = if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier
                 CompositionLocalProvider(
                     LocalDisappearingScaffoldPadding provides contentPadding,
                     LocalDisappearingBarState provides state,
                     LocalZoomViewport provides viewport,
                     LocalBackToTop provides backToTop,
                 ) {
-                    Box(modifier = contentModifier) {
+                    if (hazeState != null) {
+                        Box(
+                            modifier = Modifier.hazeSource(hazeState),
+                            propagateMinConstraints = true,
+                        ) {
+                            mainContent(contentPadding)
+                        }
+                    } else {
                         mainContent(contentPadding)
                     }
                 }
@@ -312,17 +329,20 @@ private fun ScaffoldLayout(
                 Constraints.fixed(layoutWidth, layoutHeight),
             )
 
+        val bottomBarShown = (bottomPlaceable?.height ?: 0) > 0 && !beside
         val topFadePlaceable =
-            if (floatingBars && topBar != null && !display.performanceMode) {
+            if (floatingBars && topHeight > 0 && topStripHeight == 0.dp && !display.performanceMode) {
                 subcompose(DisappearingSlot.TopFade) { TopChromeFadeScrim() }
-                    .firstOrNull()?.measure(looseConstraints)
+                    .firstOrNull()
+                    ?.measure(looseConstraints)
             } else {
                 null
             }
         val bottomFadePlaceable =
-            if (floatingBars && bottomBar != null) {
+            if (floatingBars && bottomBarShown) {
                 subcompose(DisappearingSlot.BottomFade) { BottomNavBarProtectionScrim() }
-                    .firstOrNull()?.measure(looseConstraints)
+                    .firstOrNull()
+                    ?.measure(looseConstraints)
             } else {
                 null
             }

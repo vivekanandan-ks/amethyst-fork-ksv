@@ -23,7 +23,10 @@ package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,7 +45,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.chats.ui.AutoScrollToNewest
 import com.vitorpamplona.amethyst.commons.chats.ui.NewDateDivisor
@@ -59,6 +68,8 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.FeedEmpty
 import com.vitorpamplona.amethyst.commons.ui.feeds.FeedError
 import com.vitorpamplona.amethyst.commons.ui.feeds.LoadingFeed
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalDisappearingScaffoldPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.SaveableFeedState
@@ -66,6 +77,8 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.Chatroom
 import com.vitorpamplona.amethyst.commons.ui.theme.FeedPadding
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip37Drafts.DraftWrapEvent
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 private const val SUBJECT_ONLY_CONTENT_TYPE = -2
@@ -139,6 +152,8 @@ fun RefreshingChatroomFeedView(
      * except from the people the room vouches for. Null leaves the chat alone (private chats).
      */
     collapseOutsideNetwork: ChatRoomVouches? = null,
+    contentPadding: PaddingValues = FeedPadding,
+    dayIndicatorTopOffset: Dp = 0.dp,
 ) {
     SaveableFeedState(feedContentState, scrollStateKey) { listState ->
         listStateObserver(listState)
@@ -159,6 +174,8 @@ fun RefreshingChatroomFeedView(
             onWantsToEditChatMessage,
             rowRenderer,
             collapseOutsideNetwork,
+            contentPadding,
+            dayIndicatorTopOffset,
         )
     }
 }
@@ -185,6 +202,8 @@ fun RenderChatFeedView(
      * except from the people the room vouches for. Null leaves the chat alone (private chats).
      */
     collapseOutsideNetwork: ChatRoomVouches? = null,
+    contentPadding: PaddingValues = FeedPadding,
+    dayIndicatorTopOffset: Dp = 0.dp,
 ) {
     val feedState by feed.feedContent.collectAsStateWithLifecycle()
 
@@ -220,6 +239,8 @@ fun RenderChatFeedView(
                     onWantsToEditChatMessage,
                     rowRenderer,
                     collapseOutsideNetwork,
+                    contentPadding,
+                    dayIndicatorTopOffset,
                 )
             }
         }
@@ -248,6 +269,8 @@ fun ChatFeedLoaded(
      * except from the people the room vouches for. Null leaves the chat alone (private chats).
      */
     collapseOutsideNetwork: ChatRoomVouches? = null,
+    contentPadding: PaddingValues = FeedPadding,
+    dayIndicatorTopOffset: Dp = 0.dp,
 ) {
     val items by loaded.feed.collectAsStateWithLifecycle()
 
@@ -332,7 +355,7 @@ fun ChatFeedLoaded(
             val itemAnimations = rememberFeedItemAnimations(listState)
 
             LazyColumn(
-                contentPadding = FeedPadding,
+                contentPadding = contentPadding,
                 modifier = Modifier.fillMaxSize().keyboardScrollable(listState),
                 reverseLayout = true,
                 state = listState,
@@ -429,13 +452,72 @@ fun ChatFeedLoaded(
             }
 
             if (pinsDay) {
-                ChatFeedDayIndicator(listState, rows, docked = chatLayout == ChatLayoutType.COMPACT)
+                ChatFeedDayIndicator(listState, rows, docked = chatLayout == ChatLayoutType.COMPACT, topOffset = dayIndicatorTopOffset)
             }
         }
     }
 }
 
-/** The revealed message ids, as a list a saved state can hold. */
+/**
+ * Hosts a chat feed behind overlaid top banners and bottom composers so messages scroll beneath
+ * both bars with live Haze blur (when enabled and not in performance mode).
+ */
+@Composable
+internal fun ChatOverlayContainer(
+    topBanner: @Composable () -> Unit = {},
+    bottomOverlay: @Composable () -> Unit,
+    content: @Composable (contentPadding: PaddingValues, dayIndicatorTopOffset: Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val topBarInset = LocalDisappearingScaffoldPadding.current.calculateTopPadding()
+    val display = LocalDisplaySettings.current
+    val useComposerHaze = display.modernTranslucentBlur && !display.performanceMode
+    val composerHaze = if (useComposerHaze) rememberHazeState() else null
+    var topBannerHeightPx by remember { mutableIntStateOf(0) }
+    var bottomHeightPx by remember { mutableIntStateOf(0) }
+    val topBannerHeightDp = with(density) { topBannerHeightPx.toDp() }
+    val bottomHeightDp = with(density) { bottomHeightPx.toDp() }
+    val topOffset = topBarInset + topBannerHeightDp
+    val listContentPadding = PaddingValues(top = topOffset + 10.dp, bottom = bottomHeightDp + 10.dp)
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .let { if (composerHaze != null) it.hazeSource(composerHaze) else it },
+        ) {
+            content(listContentPadding, topOffset)
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(top = topBarInset)
+                    .onSizeChanged { topBannerHeightPx = it.height },
+        ) {
+            topBanner()
+        }
+
+        CompositionLocalProvider(LocalChromeHazeState provides composerHaze) {
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .onSizeChanged { bottomHeightPx = it.height },
+            ) {
+                bottomOverlay()
+            }
+        }
+    }
+}
+
+/**
+ * The revealed message ids, as a list a saved state can hold.
+ */
 private val RevealedSaver =
     Saver<MutableState<Set<String>>, List<String>>(
         save = { it.value.toList() },

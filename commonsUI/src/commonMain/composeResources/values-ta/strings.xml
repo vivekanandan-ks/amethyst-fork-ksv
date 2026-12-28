@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">மேல் பட்டை, ஊட்டத் தாவல்கள் மற்றும் கீழ் பட்டையை ஊட்டத்தின் மேல் வட்டமான மாத்திரைகள் போல் மிதக்க விடவும்</string>
     <string name="modern_translucent_blur">வெளிப்படைத்தன்மை மற்றும் மங்கல்</string>
     <string name="modern_translucent_blur_description">ஆதரிக்கப்படும் இடங்களில் வழிசெலுத்தல் பட்டைகளை மங்கலான ஒளிபுகு வடிவில் காட்டவும்</string>
+    <string name="modern_ui_enabled">நவீன UI</string>
+    <string name="modern_ui_enabled_description">மிதக்கும் பட்டைகள், மங்கலான கண்ணாடி, மாத்திரை அறிவிப்புகள் மற்றும் அனிமேஷன் தாவல்களுக்கான முதன்மை சுவிட்ச்</string>
+    <string name="modern_floating_toasts">மிதக்கும் மாத்திரை அறிவிப்புகள்</string>
+    <string name="modern_floating_toasts_description">தகவல் அறிவிப்புகளை உரையாடல் பெட்டிகளுக்குப் பதிலாக சிறிய ஒளிபுகும் பட்டைகளாகக் காட்டவும்</string>
+    <string name="modern_animated_tabs">அனிமேஷன் தாவல்கள் மற்றும் குறியீடுகள்</string>
+    <string name="modern_animated_tabs_description">மென்மையான கேப்ஸ்யூல் தாவல் காட்டியையும் கீழ்ப்பட்டை படிக்காத புள்ளிகளுக்கு ஸ்பிரிங் அனிமேஷனையும் சேர்க்கவும்</string>
+    <string name="modern_show_post_reactions">பதிவுகளில் நேரடி எதிர்வினைகள்</string>
+    <string name="modern_show_post_reactions_description">ஒவ்வொரு பதிவின் செயல் வரிக்கு மேலேயே எதிர்வினை எமோஜி பில்களைக் காட்டு</string>
+    <string name="quick_action_quote_text">உரையை மேற்கோளிடு</string>
+    <string name="quote_select_text_hint">மேற்கோளிட உரையைத் தேர்ந்தெடுக்கவும்</string>
 </resources>

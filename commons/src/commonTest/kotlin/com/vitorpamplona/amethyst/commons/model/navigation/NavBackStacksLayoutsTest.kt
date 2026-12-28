@@ -528,6 +528,9 @@ class NavBackStacksLayoutsTest {
         // Too narrow for the strip: the screen's own top bar names it, with a back arrow to its opener.
         assertFalse(tabs.model.titleShownOutside(tabs.top, wide = false))
         assertTrue(tabs.model.canGoBack(tabs.top, wide = false))
+        assertTrue(tabs.model.canGoBack(tabs.top, wide = true))
+        // Root/section tabs have no opener, so they still show no back arrow.
+        assertFalse(tabs.model.canGoBack(tabs.openerOf(tabs.top)!!, wide = true))
 
         val windows = windows()
         windows.push(Route.Note("n"))

@@ -20,28 +20,21 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.ephemChat
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.dal.ChannelFeedViewModel
 import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.emphChat.EphemeralChatChannel
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.ephemChat.LoadEphemeralChatChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.ChannelNewMessageViewModel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.EditFieldRow
-import com.vitorpamplona.amethyst.commons.ui.theme.DoubleVertSpacer
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.experimental.ephemChat.chat.RoomId
 
@@ -120,36 +113,27 @@ private fun ChannelView(
     WatchLifecycleAndUpdateModel(feedViewModel)
     ChannelFilterAssemblerSubscription(channel, accountViewModel.dataSources().channel, accountViewModel)
 
-    Column(Modifier.fillMaxHeight()) {
-        Column(
-            modifier =
-                remember {
-                    Modifier
-                        .fillMaxHeight()
-                        .padding(vertical = 0.dp)
-                        .weight(1f, true)
-                },
-        ) {
-            RefreshingChatroomFeedView(
-                feedContentState = feedViewModel.feedState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                routeForLastRead = "Channel/${channel.roomId.toKey()}",
-                avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
-                onWantsToEditDraft = newPostModel::editFromDraft,
-                collapseOutsideNetwork = ChatRoomVouches.NOBODY,
+    ChatOverlayContainer(
+        bottomOverlay = {
+            EditFieldRow(
+                newPostModel,
+                accountViewModel,
+                onSendNewMessage = feedViewModel.feedState::sendToTop,
+                nav,
             )
-        }
-
-        Spacer(modifier = DoubleVertSpacer)
-
-        // LAST ROW
-        EditFieldRow(
-            newPostModel,
-            accountViewModel,
-            onSendNewMessage = feedViewModel.feedState::sendToTop,
-            nav,
+        },
+    ) { listContentPadding, dayIndicatorTopOffset ->
+        RefreshingChatroomFeedView(
+            feedContentState = feedViewModel.feedState,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            routeForLastRead = "Channel/${channel.roomId.toKey()}",
+            avoidDraft = newPostModel.draftTag,
+            onWantsToReply = newPostModel::reply,
+            onWantsToEditDraft = newPostModel::editFromDraft,
+            collapseOutsideNetwork = ChatRoomVouches.NOBODY,
+            contentPadding = listContentPadding,
+            dayIndicatorTopOffset = dayIndicatorTopOffset,
         )
     }
 }

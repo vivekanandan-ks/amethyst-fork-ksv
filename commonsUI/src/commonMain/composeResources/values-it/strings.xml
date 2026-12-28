@@ -12966,4 +12966,14 @@
     <string name="modern_floating_bars_description">Mostra la barra superiore, le schede del feed e la barra inferiore come pillole arrotondate sopra il feed</string>
     <string name="modern_translucent_blur">Trasparenza e sfocatura</string>
     <string name="modern_translucent_blur_description">Rendi le barre di navigazione traslucide con sfocatura satinata dove supportato</string>
+    <string name="modern_ui_enabled">Interfaccia moderna</string>
+    <string name="modern_ui_enabled_description">Interruttore principale per barre fluttuanti, sfocatura satinata, avvisi a pillola e schede animate</string>
+    <string name="modern_floating_toasts">Avvisi a pillola fluttuanti</string>
+    <string name="modern_floating_toasts_description">Mostra gli avvisi informativi come banner a pillola traslucidi compatti invece di finestre di dialogo</string>
+    <string name="modern_animated_tabs">Schede e badge animati</string>
+    <string name="modern_animated_tabs_description">Aggiungi un morbido indicatore a capsula sulle schede e un'animazione elastica sui punti non letti in basso</string>
+    <string name="modern_show_post_reactions">Reazioni integrate nei post</string>
+    <string name="modern_show_post_reactions_description">Mostra le pillole emoji di reazione direttamente sopra la riga delle azioni di ogni post</string>
+    <string name="quick_action_quote_text">Cita testo</string>
+    <string name="quote_select_text_hint">Seleziona il testo da citare</string>
 </resources>

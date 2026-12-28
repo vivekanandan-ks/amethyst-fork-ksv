@@ -20,12 +20,9 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.service.OnlineStatusCache
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
@@ -64,8 +61,6 @@ fun LiveActivityChannelScreen(
         accountViewModel = accountViewModel,
         allowBarHide = false,
     ) {
-        Column(Modifier.padding(it)) {
-            LiveActivityChannelView(channelId, draft, replyTo, accountViewModel, nav)
-        }
+        LiveActivityChannelView(channelId, draft, replyTo, accountViewModel, nav)
     }
 }

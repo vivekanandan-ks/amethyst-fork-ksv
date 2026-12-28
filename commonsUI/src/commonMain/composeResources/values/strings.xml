@@ -13096,4 +13096,14 @@
     <string name="modern_floating_bars_description">Float the top bar, feed tabs, and bottom bar as rounded pills above the feed</string>
     <string name="modern_translucent_blur">Transparency and blur</string>
     <string name="modern_translucent_blur_description">Make navigation bars translucent with a frosted blur where supported</string>
+    <string name="modern_ui_enabled">Modern UI</string>
+    <string name="modern_ui_enabled_description">Master switch for floating bars, frosted blur, pill toasts, and animated tabs</string>
+    <string name="modern_floating_toasts">Floating pill toasts</string>
+    <string name="modern_floating_toasts_description">Show informational notices as compact translucent pill banners instead of dialogs</string>
+    <string name="modern_animated_tabs">Animated tabs and badges</string>
+    <string name="modern_animated_tabs_description">Add a soft capsule tab indicator and spring animation on bottom-bar unread dots</string>
+    <string name="modern_show_post_reactions">Inline post reactions</string>
+    <string name="modern_show_post_reactions_description">Show reaction emoji pills directly above each post action row</string>
+    <string name="quick_action_quote_text">Quote text</string>
+    <string name="quote_select_text_hint">Select text to quote</string>
 </resources>

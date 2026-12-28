@@ -250,7 +250,8 @@ fun RenderTextEvent(
         // compact 2-line preview, even when the logged-in user is only a zap-split
         // beneficiary (and thus not the author) of the post being zapped.
         if (makeItShort && (isBoostedNote || accountViewModel.isLoggedUser(note.author))) {
-            val highlightQuery = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+            val meta = LocalThreadItemMeta.current
+            val highlightQuery = meta?.highlightQuery.orEmpty()
             if (highlightQuery.isEmpty()) {
                 Text(
                     text = eventContent,
@@ -259,11 +260,12 @@ fun RenderTextEvent(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
+                val matchTokens = !(meta?.highlightExact ?: false)
                 val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
                 Text(
                     text =
-                        remember(eventContent, highlightQuery, highlightColor) {
-                            buildHighlightedText(eventContent, highlightQuery, highlightColor, matchTokens = true)
+                        remember(eventContent, highlightQuery, highlightColor, matchTokens) {
+                            buildHighlightedText(eventContent, highlightQuery, highlightColor, matchTokens = matchTokens)
                         },
                     color = MaterialTheme.colorScheme.placeholderText,
                     maxLines = 2,

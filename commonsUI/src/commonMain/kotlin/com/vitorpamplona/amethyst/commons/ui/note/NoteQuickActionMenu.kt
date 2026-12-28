@@ -20,6 +20,7 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.note
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -41,6 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +69,9 @@ import com.vitorpamplona.amethyst.commons.model.AddressableNote
 import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.User
 import com.vitorpamplona.amethyst.commons.model.concord.ConcordChannel
+import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.model.navigation.routes.routeEditDraftTo
+import com.vitorpamplona.amethyst.commons.model.navigation.routes.routeReplyTo
 import com.vitorpamplona.amethyst.commons.model.nip28PublicChats.PublicChatChannel
 import com.vitorpamplona.amethyst.commons.model.rooms.roomFor
 import com.vitorpamplona.amethyst.commons.model.textNoteModifications
@@ -91,6 +97,7 @@ import com.vitorpamplona.amethyst.commons.resources.quick_action_delete_dialog_b
 import com.vitorpamplona.amethyst.commons.resources.quick_action_dont_show_again_button
 import com.vitorpamplona.amethyst.commons.resources.quick_action_follow
 import com.vitorpamplona.amethyst.commons.resources.quick_action_mute_thread
+import com.vitorpamplona.amethyst.commons.resources.quick_action_quote_text
 import com.vitorpamplona.amethyst.commons.resources.quick_action_report
 import com.vitorpamplona.amethyst.commons.resources.quick_action_request_deletion_alert_body
 import com.vitorpamplona.amethyst.commons.resources.quick_action_request_deletion_alert_body_channel
@@ -107,8 +114,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.TextSharer
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberTextSharer
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.report.ReportNoteDialog
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.LightRedColor
@@ -292,9 +301,13 @@ fun NoteQuickActionMenu(
     val showDeleteAlertDialog = remember { mutableStateOf(false) }
     val showBlockAlertDialog = remember { mutableStateOf(false) }
     val showReportDialog = remember { mutableStateOf(false) }
+    val showQuoteTextDialog = remember { mutableStateOf(false) }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val notice = rememberShortNotice()
 
-    // The report takes over from the popup, which would otherwise sit on top of its dialog.
-    if (!showReportDialog.value) {
+    // The report / quote picker take over from the popup, which would otherwise sit on top of the dialog.
+    if (!showReportDialog.value && !showQuoteTextDialog.value) {
         RenderMainPopup(
             accountViewModel,
             note,
@@ -303,6 +316,31 @@ fun NoteQuickActionMenu(
             showDeleteAlertDialog,
             showReportDialog,
             onWantsToEditDraft,
+            showQuoteTextDialog,
+        )
+    }
+
+    if (showQuoteTextDialog.value) {
+        val noteVersionToQuote = remember(note) { note.textNoteModifications().lastOrNull() ?: note }
+        val sourceText = remember(noteVersionToQuote) { noteVersionToQuote.event?.content.orEmpty() }
+        QuoteTextSelectionDialog(
+            sourceText = sourceText,
+            onQuote = { quotedMarkdown ->
+                val target = routeReplyTo(note, accountViewModel.account)
+                if (target is Route.NewShortNote) {
+                    nav.nav(target.copy(message = quotedMarkdown))
+                } else {
+                    scope.launch {
+                        clipboard.setText(quotedMarkdown)
+                        notice.show(loadStringRes(Res.string.copied_note_text_to_clipboard))
+                    }
+                    if (target != null) nav.nav(target)
+                }
+            },
+            onDismiss = {
+                showQuoteTextDialog.value = false
+                onDismiss()
+            },
         )
     }
 
@@ -337,21 +375,35 @@ private fun RenderMainPopup(
     showDeleteAlertDialog: MutableState<Boolean>,
     showReportDialog: MutableState<Boolean>,
     onWantsToEditDraft: () -> Unit,
+    showQuoteTextDialog: MutableState<Boolean>? = null,
 ) {
     Popup(onDismissRequest = onDismiss, alignment = Alignment.Center) {
+        val display = LocalDisplaySettings.current
+        val floating = display.modernFloatingBars
+        val translucent = display.modernTranslucentBlur
+        val scheme = MaterialTheme.colorScheme
         val backgroundColor =
-            if (MaterialTheme.colorScheme.isLight) {
-                MaterialTheme.colorScheme.primary
+            when {
+                translucent -> scheme.surfaceContainerHigh.copy(alpha = 0.88f)
+                scheme.isLight -> scheme.primary
+                else -> scheme.secondaryButtonBackground
+            }
+        val contentColor = if (translucent) scheme.onSurface else Color.White
+        val border =
+            if (translucent) {
+                val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+                BorderStroke(0.5.dp, rim)
             } else {
-                MaterialTheme.colorScheme.secondaryButtonBackground
+                null
             }
 
         Card(
-            modifier = QuickActionPopupShadow,
-            shape = SmallestBorder,
-            colors = CardDefaults.cardColors(containerColor = backgroundColor),
+            modifier = if (translucent) Modifier else QuickActionPopupShadow,
+            shape = if (floating) FloatingTabPillShape else SmallestBorder,
+            colors = CardDefaults.cardColors(containerColor = backgroundColor, contentColor = contentColor),
+            border = border,
         ) {
-            CardBody(accountViewModel, note, onDismiss, showBlockAlertDialog, showDeleteAlertDialog, showReportDialog, onWantsToEditDraft)
+            CardBody(accountViewModel, note, onDismiss, showBlockAlertDialog, showDeleteAlertDialog, showReportDialog, onWantsToEditDraft, showQuoteTextDialog)
         }
     }
 }
@@ -365,12 +417,18 @@ fun CardBody(
     showDeleteAlertDialog: MutableState<Boolean>,
     showReportDialog: MutableState<Boolean>,
     onWantsToEditDraft: () -> Unit,
+    showQuoteTextDialog: MutableState<Boolean>? = null,
 ) {
     val quickActionShareBrowserLinkStr = stringRes(Res.string.quick_action_share_browser_link)
     val quickActionShareStr = stringRes(Res.string.quick_action_share)
     val notice = rememberShortNotice()
     val sharer = rememberTextSharer()
-    val primaryLight = lightenColor(MaterialTheme.colorScheme.primary, 0.1f)
+    val primaryLight =
+        if (LocalDisplaySettings.current.modernTranslucentBlur) {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        } else {
+            lightenColor(MaterialTheme.colorScheme.primary, 0.1f)
+        }
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
@@ -433,6 +491,15 @@ fun CardBody(
                 label = stringRes(Res.string.quick_action_copy_text),
             ) {
                 copyNoteText(note, noteVersionToCopy)
+            }
+            if (showQuoteTextDialog != null && !noteVersionToCopy.event?.content.isNullOrBlank()) {
+                VerticalDivider(color = primaryLight)
+                NoteQuickActionItem(
+                    icon = MaterialSymbols.FormatQuote,
+                    label = stringRes(Res.string.quick_action_quote_text),
+                ) {
+                    showQuoteTextDialog.value = true
+                }
             }
             VerticalDivider(color = primaryLight)
             NoteQuickActionItem(
@@ -616,10 +683,12 @@ fun NoteQuickActionItem(
     label: String,
     onClick: () -> Unit,
 ) {
+    val itemTint = LocalContentColor.current
     Column(
         modifier =
             Modifier
                 .size(70.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .clickable { onClick() },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -631,9 +700,9 @@ fun NoteQuickActionItem(
                 Modifier
                     .size(24.dp)
                     .padding(bottom = 5.dp),
-            tint = Color.White,
+            tint = itemTint,
         )
-        Text(text = label, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+        Text(text = label, fontSize = 12.sp, color = itemTint, textAlign = TextAlign.Center)
     }
 }
 

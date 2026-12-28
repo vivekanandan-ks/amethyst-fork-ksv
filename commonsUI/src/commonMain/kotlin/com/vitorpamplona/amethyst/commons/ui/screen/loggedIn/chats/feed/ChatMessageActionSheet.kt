@@ -94,6 +94,7 @@ import com.vitorpamplona.amethyst.commons.ui.note.elements.RemoveForEveryoneConf
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ShareOptionsBottomSheet
 import com.vitorpamplona.amethyst.commons.ui.note.elements.noteActionSections
 import com.vitorpamplona.amethyst.commons.ui.note.elements.observeBookmarksFollowsAndAccount
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.QuickZapAmountRow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.concord.ConcordExpiringPinDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.report.ReportNoteDialog
@@ -271,9 +272,13 @@ fun ChatMessageActionSheet(
 
     var showAllActions by remember { mutableStateOf(false) }
 
+    val translucentSheet = LocalDisplaySettings.current.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
+        containerColor = if (translucentSheet) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerLow,
+        contentColor = scheme.onSurface,
     ) {
         // Capped below the window: a desktop window of 900 px laid the expanded sheet out taller
         // than itself, so the last rows (pin) sat under the bottom edge with nothing to scroll.

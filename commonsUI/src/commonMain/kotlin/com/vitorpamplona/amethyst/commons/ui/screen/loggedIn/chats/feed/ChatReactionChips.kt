@@ -77,6 +77,7 @@ import com.vitorpamplona.amethyst.commons.ui.theme.Font12SP
 import com.vitorpamplona.amethyst.commons.ui.theme.Size14Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.bitcoinColor
 import com.vitorpamplona.amethyst.commons.ui.theme.grayText
+import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiFontFamily
 import com.vitorpamplona.amethyst.commons.util.customEmojiUrlOrNull
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.marmot.appComponents.EncryptedMediaV2Cipher
@@ -453,14 +454,19 @@ internal fun ChipReactionGlyph(reactionType: String) {
             }
 
             "-" -> {
-                Text(text = "👎", fontSize = ChipGlyphFontSize, maxLines = 1)
+                Text(text = "👎", fontFamily = EmojiFontFamily, fontSize = ChipGlyphFontSize, maxLines = 1)
             }
 
             else -> {
                 if (EmojiCoder.isCoded(reactionType)) {
                     AnimatedBorderTextCornerRadius(reactionType, fontSize = ChipGlyphFontSize)
                 } else {
-                    Text(text = reactionType, fontSize = ChipGlyphFontSize, maxLines = 1)
+                    Text(
+                        text = reactionType,
+                        fontFamily = if (reactionType.startsWith(":")) null else EmojiFontFamily,
+                        fontSize = ChipGlyphFontSize,
+                        maxLines = 1,
+                    )
                 }
             }
         }

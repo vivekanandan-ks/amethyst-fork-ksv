@@ -72,7 +72,7 @@ fun String.firstFullChar(): String {
             start = next
         } else {
             // If join, searches for the next char
-            if (codePoint == 0xFE0F) {
+            if (codePoint == 0xFE0F || codePoint == 0x20E3) {
             } else if (codePoint == 0x200D) {
                 isInJoin = true
             } else {

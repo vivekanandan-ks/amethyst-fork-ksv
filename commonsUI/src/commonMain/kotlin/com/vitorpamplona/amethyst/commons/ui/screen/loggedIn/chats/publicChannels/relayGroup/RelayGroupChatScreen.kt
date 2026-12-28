@@ -20,11 +20,8 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.relayGroup
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
@@ -69,8 +66,6 @@ fun RelayGroupChatScreen(
         accountViewModel = accountViewModel,
         allowBarHide = false,
     ) {
-        Column(Modifier.padding(it)) {
-            RelayGroupChannelView(channelId, draft, replyTo, accountViewModel, nav)
-        }
+        RelayGroupChannelView(channelId, draft, replyTo, accountViewModel, nav)
     }
 }

@@ -37,7 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +70,7 @@ import com.vitorpamplona.amethyst.commons.resources.reset_marmot_confirm_title
 import com.vitorpamplona.amethyst.commons.resources.settings_search_no_results
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
 import com.vitorpamplona.amethyst.commons.ui.keystorage.LocalKeyStorage
+import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.navigation.dock.LocalDockController
 import com.vitorpamplona.amethyst.commons.ui.navigation.host.LocalNavDestinations
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.EmptyNav
@@ -159,7 +159,10 @@ fun AllSettingsScreen(
             stringLookup = { labels[it].orEmpty() },
         )
 
-    Scaffold(
+    DisappearingScaffold(
+        isInvertedLayout = false,
+        allowBarHide = false,
+        accountViewModel = accountViewModel,
         topBar = {
             SettingsSearchTopBar(
                 query = query,
@@ -178,24 +181,25 @@ fun AllSettingsScreen(
             }
         },
     ) { padding ->
-        // The list runs under the bottom bar and pads its end by the bar's height instead: a glass
-        // bar (iOS) shows the settings through it, and the last one still scrolls clear of it.
+        // Content runs under both floating bars so blur samples the scrolling cards; padding keeps first/last cards clear.
+        val topPadding = padding.calculateTopPadding()
         val barHeight = padding.calculateBottomPadding()
-        Column(modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             // Filtering happens in place: the list below is the search result. A blank query
             // yields the whole catalog, narrowing as the user types via the top-bar search field.
             if (filtered.isEmpty()) {
                 SettingsSearchEmptyState(
                     query = query,
                     onAskAssistant = if (hasAssistant) ({ askAssistant(query) }) else null,
-                    modifier = Modifier.fillMaxSize().padding(bottom = barHeight),
+                    modifier = Modifier.fillMaxSize().padding(top = topPadding, bottom = barHeight),
                 )
             } else {
                 Column(
                     modifier =
                         Modifier
+                            .fillMaxSize()
                             .keyboardVerticalScroll(scrollState)
-                            .padding(top = 12.dp)
+                            .padding(top = 12.dp + topPadding)
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 12.dp + barHeight),
                     verticalArrangement = Arrangement.spacedBy(20.dp),

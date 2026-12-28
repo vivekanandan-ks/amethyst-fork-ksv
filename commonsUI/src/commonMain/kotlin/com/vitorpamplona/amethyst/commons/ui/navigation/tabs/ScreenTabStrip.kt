@@ -70,6 +70,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -113,13 +114,19 @@ import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuRow
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarTopGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTitleBarOverlay
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.layouts.windowDragRegion
 import com.vitorpamplona.amethyst.commons.ui.navigation.dock.LocalDockController
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.Nav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadUser
 import com.vitorpamplona.amethyst.commons.ui.note.ObserveAndDrawInnerUserPicture
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppPlatform
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import kotlinx.coroutines.launch
@@ -135,7 +142,7 @@ private val ReorderSlop = 8.dp
 private val PinnedTabWidth = 40.dp
 private val MinTabWidth = 120.dp
 private val MaxTabWidth = 220.dp
-private val TabShape = RoundedCornerShape(8.dp)
+private val TabShape = RoundedCornerShape(50)
 
 /**
  * The tabs layout's strip, above the main screen and the side panel: pinned sections first as
@@ -158,8 +165,27 @@ fun ScreenTabStrip(
     val attention = stacks.attention
     val colors = MaterialTheme.colorScheme
     val hasTitleBarOverlay = LocalTitleBarOverlay.current > 0.dp
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val useStripBlur = display.modernTranslucentBlur && !display.performanceMode && LocalChromeHazeState.current != null
+    val outerModifier =
+        if (floating) {
+            modifier
+                .fillMaxWidth()
+                .windowDragRegion()
+                .padding(start = FloatingBarEdgePadding, end = FloatingBarEdgePadding, top = FloatingBarTopGap)
+                .modernChromeSurface(shape = FloatingTopPillShape)
+        } else {
+            val stripBackground =
+                if (useStripBlur) {
+                    Modifier.modernChromeSurface(shape = RectangleShape, showRim = false)
+                } else {
+                    Modifier.background(colors.surfaceContainerLow)
+                }
+            modifier.fillMaxWidth().windowDragRegion().then(stripBackground)
+        }
 
-    Column(modifier.fillMaxWidth().windowDragRegion().background(colors.surfaceContainerLow)) {
+    Column(outerModifier) {
         Row(
             Modifier.fillMaxWidth().height(StripHeight).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

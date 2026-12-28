@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
@@ -91,6 +93,8 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberForeverPagerState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.layouts.rememberFeedContentPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.FabBottomBarPadded
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
@@ -266,11 +270,21 @@ private fun HomePages(
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             modifier = TabRowHeight,
                             selectedTabIndex = selectedTab,
+                            indicator = {
+                                if (display.modernAnimatedTabs && display.modernFloatingBars) {
+                                    ModernTabPillIndicator(selectedTab)
+                                } else {
+                                    TabRowDefaults.SecondaryIndicator(
+                                        Modifier.tabIndicatorOffset(selectedTab, matchContentSize = false),
+                                    )
+                                }
+                            },
                             divider = if (display.modernFloatingBars) ({}) else (@Composable { HorizontalDivider() }),
                         ) {
                             val coroutineScope = rememberCoroutineScope()
                             tabs.forEachIndexed { index, tab ->
                                 Tab(
+                                    modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                                     selected = selectedTab == index,
                                     text = { Text(text = stringRes(tab.resource)) },
                                     onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },

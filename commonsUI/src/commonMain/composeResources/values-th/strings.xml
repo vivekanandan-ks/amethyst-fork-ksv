@@ -12422,4 +12422,14 @@
     <string name="modern_floating_bars_description">แสดงแถบด้านบน แท็บฟีด และแถบด้านล่างเป็นทรงแคปซูลลอยอยู่เหนือฟีด</string>
     <string name="modern_translucent_blur">ความโปร่งใสและเบลอ</string>
     <string name="modern_translucent_blur_description">ทำให้แถบนำทางโปร่งแสงพร้อมเอฟเฟกต์เบลอแบบฝ้าในอุปกรณ์ที่รองรับ</string>
+    <string name="modern_ui_enabled">UI ทันสมัย</string>
+    <string name="modern_ui_enabled_description">สวิตช์หลักสำหรับแถบลอย เบลอแบบฝ้า การแจ้งเตือนทรงแคปซูล และแท็บเคลื่อนไหว</string>
+    <string name="modern_floating_toasts">การแจ้งเตือนทรงแคปซูลลอย</string>
+    <string name="modern_floating_toasts_description">แสดงข้อความแจ้งข้อมูลเป็นแบนเนอร์ทรงแคปซูลโปร่งแสงขนาดกะทัดรัดแทนกล่องโต้ตอบ</string>
+    <string name="modern_animated_tabs">แท็บและป้ายเคลื่อนไหว</string>
+    <string name="modern_animated_tabs_description">เพิ่มตัวบ่งชี้แท็บทรงแคปซูลแบบนุ่มนวลและแอนิเมชันสปริงบนจุดยังไม่อ่านที่แถบด้านล่าง</string>
+    <string name="modern_show_post_reactions">แสดงรีแอ็กชันในโพสต์โดยตรง</string>
+    <string name="modern_show_post_reactions_description">แสดงปุ่มอีโมจิรีแอ็กชันเหนือแถบการทำงานของแต่ละโพสต์โดยตรง</string>
+    <string name="quick_action_quote_text">อ้างอิงข้อความ</string>
+    <string name="quote_select_text_hint">เลือกข้อความที่ต้องการอ้างอิง</string>
 </resources>

@@ -13483,4 +13483,14 @@
     <string name="modern_floating_bars_description">Rādīt augšējo joslu, plūsmas cilnes un apakšējo joslu kā noapaļotas tabletes virs plūsmas</string>
     <string name="modern_translucent_blur">Caurspīdīgums un izplūdums</string>
     <string name="modern_translucent_blur_description">Padarīt navigācijas joslas puscaurspīdīgas ar matētu izplūdumu, ja tas tiek atbalstīts</string>
+    <string name="modern_ui_enabled">Mūsdienīga saskarne</string>
+    <string name="modern_ui_enabled_description">Galvenais slēdzis peldošajām joslām, matētai izpludināšanai, kapsulas paziņojumiem un animētām cilnēm</string>
+    <string name="modern_floating_toasts">Peldošie kapsulas paziņojumi</string>
+    <string name="modern_floating_toasts_description">Rādīt informatīvos paziņojumus kā kompaktus caurspīdīgus kapsulas banerus dialoglodziņu vietā</string>
+    <string name="modern_animated_tabs">Animētas cilnes un nozīmītes</string>
+    <string name="modern_animated_tabs_description">Pievienot maigu kapsulas cilņu indikatoru un atsperīgu animāciju apakšējās joslas neizlasīto punktu atzīmēm</string>
+    <string name="modern_show_post_reactions">Iekļautās ierakstu reakcijas</string>
+    <string name="modern_show_post_reactions_description">Rādīt reakciju emocijzīmju kapsulas tieši virs katra ieraksta darbību rindas</string>
+    <string name="quick_action_quote_text">Citēt tekstu</string>
+    <string name="quote_select_text_hint">Atlasiet tekstu citēšanai</string>
 </resources>

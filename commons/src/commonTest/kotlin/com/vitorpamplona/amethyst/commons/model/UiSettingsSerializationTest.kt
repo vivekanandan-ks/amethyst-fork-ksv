@@ -64,8 +64,12 @@ class UiSettingsSerializationTest {
                 threadYouBadgeColor = ThreadLevelColor.GREEN,
                 threadOwnHighlightColor = ThreadLevelColor.CYAN,
                 threadFocusedPostColor = ThreadLevelColor.CORAL,
-                modernFloatingBars = true,
-                modernTranslucentBlur = true,
+                modernFloatingBars = false,
+                modernTranslucentBlur = false,
+                modernUiEnabled = false,
+                modernFloatingToasts = false,
+                modernAnimatedTabs = false,
+                modernShowPostReactions = false,
             )
 
         val json = JsonMapper.toJson(settings)

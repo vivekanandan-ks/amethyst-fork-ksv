@@ -30,7 +30,7 @@ private val ColorEmojiFamilies = listOf("Noto Color Emoji", "Apple Color Emoji",
 
 // The first color emoji font installed; Skia's default fallback when there is none.
 @OptIn(ExperimentalTextApi::class)
-internal actual val EmojiFontFamily: FontFamily by lazy {
+actual val EmojiFontFamily: FontFamily by lazy {
     val fonts = FontMgr.default
     ColorEmojiFamilies
         .firstOrNull { name -> fonts.matchFamilyStyle(name, FontStyle.NORMAL) != null }

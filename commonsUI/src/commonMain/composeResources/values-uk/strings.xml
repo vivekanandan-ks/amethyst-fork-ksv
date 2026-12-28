@@ -14018,4 +14018,14 @@
     <string name="modern_floating_bars_description">Показувати верхню панель, вкладки стрічки й нижню панель як заокруглені капсули над стрічкою</string>
     <string name="modern_translucent_blur">Прозорість і розмиття</string>
     <string name="modern_translucent_blur_description">Зробити панелі навігації напівпрозорими з матовим розмиттям там, де це підтримується</string>
+    <string name="modern_ui_enabled">Сучасний інтерфейс</string>
+    <string name="modern_ui_enabled_description">Головний перемикач для плаваючих панелей, матового розмиття, сповіщень-капсул та анімованих вкладок</string>
+    <string name="modern_floating_toasts">Плаваючі сповіщення-капсули</string>
+    <string name="modern_floating_toasts_description">Показувати інформаційні повідомлення компактними напівпрозорими капсулами замість діалогів</string>
+    <string name="modern_animated_tabs">Анімовані вкладки та значки</string>
+    <string name="modern_animated_tabs_description">Додати м'який капсульний індикатор вкладок і пружинну анімацію крапок непрочитаного на нижній панелі</string>
+    <string name="modern_show_post_reactions">Реакції прямо в дописах</string>
+    <string name="modern_show_post_reactions_description">Показувати плашки з емодзі реакцій прямо над рядком дій кожного допису</string>
+    <string name="quick_action_quote_text">Цитувати текст</string>
+    <string name="quote_select_text_hint">Виділіть текст для цитування</string>
 </resources>

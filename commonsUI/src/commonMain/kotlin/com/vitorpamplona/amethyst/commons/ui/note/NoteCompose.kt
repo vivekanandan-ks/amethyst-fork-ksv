@@ -1631,6 +1631,7 @@ fun InnerNoteWithReactions(
                             accountViewModel = accountViewModel,
                             nav = nav,
                             alignToText = fullWidth,
+                            showReactionChips = !isQuotedNote,
                         )
                     }
                 } else if (baseNote.event is DraftWrapEvent) {

@@ -13486,4 +13486,14 @@
     <string name="modern_floating_bars_description">Прикажи горњу траку, картице фида и доњу траку као заобљене капсуле изнад фида</string>
     <string name="modern_translucent_blur">Провидност и замућење</string>
     <string name="modern_translucent_blur_description">Учини траке за навигацију полупровидним са мат замућењем где је подржано</string>
+    <string name="modern_ui_enabled">Модерни интерфејс</string>
+    <string name="modern_ui_enabled_description">Главни прекидач за плутајуће траке, матирано замућење, пилула обавештења и анимиране картице</string>
+    <string name="modern_floating_toasts">Плутајућа пилула обавештења</string>
+    <string name="modern_floating_toasts_description">Прикажи информативна обавештења као компактне провидне траке уместо дијалога</string>
+    <string name="modern_animated_tabs">Анимиране картице и ознаке</string>
+    <string name="modern_animated_tabs_description">Додај меки капсулни индикатор картица и опружну анимацију тачкица непрочитаних ставки на доњој траци</string>
+    <string name="modern_show_post_reactions">Уграђене реакције на објавама</string>
+    <string name="modern_show_post_reactions_description">Прикажи пилуле са емоџи реакцијама директно изнад реда акција сваке објаве</string>
+    <string name="quick_action_quote_text">Цитирај текст</string>
+    <string name="quote_select_text_hint">Изаберите текст за цитирање</string>
 </resources>

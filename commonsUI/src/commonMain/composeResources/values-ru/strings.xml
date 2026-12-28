@@ -14018,4 +14018,14 @@
     <string name="modern_floating_bars_description">Отображать верхнюю панель, вкладки ленты и нижнюю панель как скруглённые капсулы поверх ленты</string>
     <string name="modern_translucent_blur">Прозрачность и размытие</string>
     <string name="modern_translucent_blur_description">Сделать панели навигации полупрозрачными с матовым размытием там, где это поддерживается</string>
+    <string name="modern_ui_enabled">Современный интерфейс</string>
+    <string name="modern_ui_enabled_description">Главный переключатель для плавающих панелей, матового размытия, уведомлений-капсул и анимированных вкладок</string>
+    <string name="modern_floating_toasts">Плавающие уведомления-капсулы</string>
+    <string name="modern_floating_toasts_description">Показывать информационные сообщения компактными полупрозрачными капсулами вместо диалогов</string>
+    <string name="modern_animated_tabs">Анимированные вкладки и значки</string>
+    <string name="modern_animated_tabs_description">Добавить мягкий капсульный индикатор вкладок и пружинную анимацию точек непрочитанного на нижней панели</string>
+    <string name="modern_show_post_reactions">Реакции прямо в постах</string>
+    <string name="modern_show_post_reactions_description">Показывать плашки с эмодзи реакций прямо над строкой действий каждого поста</string>
+    <string name="quick_action_quote_text">Цитировать текст</string>
+    <string name="quote_select_text_hint">Выделите текст для цитирования</string>
 </resources>

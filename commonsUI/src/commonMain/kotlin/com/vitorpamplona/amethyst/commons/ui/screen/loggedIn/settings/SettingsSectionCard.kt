@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -217,6 +218,7 @@ fun SettingsControlRow(
     icon: MaterialSymbol,
     title: String,
     description: String,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
@@ -224,7 +226,8 @@ fun SettingsControlRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+                .alpha(if (enabled) 1f else 0.5f)
+                .let { if (enabled && onClick != null) it.clickable(onClick = onClick) else it }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -260,15 +263,17 @@ fun SettingsSwitchTile(
     title: StringResource,
     description: StringResource,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     SettingsControlRow(
         icon = icon,
         title = stringRes(title),
         description = stringRes(description),
+        enabled = enabled,
         onClick = { onCheckedChange(!checked) },
     ) {
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
     }
 }
 

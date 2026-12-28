@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarTopGap
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.layouts.windowDragRegion
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
@@ -60,11 +61,16 @@ fun ShorterTopAppBar(
     val display = LocalDisplaySettings.current
     val floating = display.modernFloatingBars
     val translucent = display.modernTranslucentBlur
+    // Non-zero only on plain Scaffold screens under an overlaid desktop tab strip (DisappearingScaffold resets this to 0.dp).
+    val stripTop = LocalTopChromeStripHeight.current
+    val barModifier = if (stripTop > 0.dp) modifier.padding(top = stripTop) else modifier
 
-    if (!floating && !translucent) {
+    // Leave explicitly transparent/translucent overlay bars (e.g. Profile, Nest, FollowPack) untouched.
+    val isOverlayBar = colors.containerColor != Color.Unspecified && colors.containerColor.alpha < 1f
+    if ((!floating && !translucent) || isOverlayBar) {
         TopAppBar(
             title,
-            modifier.windowDragRegion(maxTop = 48.dp),
+            barModifier.windowDragRegion(maxTop = 48.dp),
             navigationIcon,
             actions,
             expandedHeight,
@@ -85,7 +91,7 @@ fun ShorterTopAppBar(
         // Keep status-bar inset and macOS drag region outside the rounded pill.
         Box(
             modifier =
-                modifier
+                barModifier
                     .windowDragRegion(maxTop = 48.dp)
                     .windowInsetsPadding(windowInsets)
                     .padding(horizontal = FloatingBarEdgePadding)
@@ -106,7 +112,7 @@ fun ShorterTopAppBar(
         TopAppBar(
             title = title,
             modifier =
-                modifier
+                barModifier
                     .windowDragRegion(maxTop = 48.dp)
                     .modernChromeSurface(shape = RectangleShape),
             navigationIcon = navigationIcon,

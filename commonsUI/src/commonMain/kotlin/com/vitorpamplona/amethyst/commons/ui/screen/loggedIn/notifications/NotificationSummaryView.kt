@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +67,7 @@ import com.vitorpamplona.amethyst.commons.resources.notification_summary_period_
 import com.vitorpamplona.amethyst.commons.resources.notification_summary_period_7d_description
 import com.vitorpamplona.amethyst.commons.resources.route_notifications
 import com.vitorpamplona.amethyst.commons.ui.components.HoverTooltip
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
 import com.vitorpamplona.amethyst.commons.ui.note.UserReactionsRow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.notifications.chart.ShowChart
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.notifications.chart.toChartModel
@@ -75,8 +75,8 @@ import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.chartStyle
 import org.jetbrains.compose.resources.StringResource
 
-private val PeriodToggleShape = RoundedCornerShape(8.dp)
-private val PeriodSegmentShape = RoundedCornerShape(6.dp)
+private val PeriodToggleShape = FloatingTopPillShape
+private val PeriodSegmentShape = FloatingTopPillShape
 
 fun notificationTypeFilterLabel(filter: NotificationTypeFilter): StringResource =
     when (filter) {

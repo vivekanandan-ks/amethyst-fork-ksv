@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -128,6 +129,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarTopGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.layouts.rememberFeedContentPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ArrowBackIcon
@@ -279,14 +284,36 @@ private fun SearchBar(
         }
     }
 
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+    val barModifier =
+        when {
+            floating -> {
+                Modifier
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                    .padding(horizontal = FloatingBarEdgePadding)
+                    .padding(top = FloatingBarTopGap)
+                    .modernChromeSurface(shape = FloatingTabPillShape)
+            }
+
+            translucent -> {
+                Modifier
+                    .modernChromeSurface(shape = RectangleShape)
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+            }
+
+            else -> {
+                Modifier
+                    .background(MaterialTheme.colorScheme.surface)
+                    // A custom bar (not a Material3 TopAppBar) must apply the top system insets
+                    // itself. systemBars — not just statusBars — so the caption bar of a desktop
+                    // window (Waydroid/DeX freeform) is respected too.
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+            }
+        }
     Column(
-        modifier =
-            Modifier
-                .background(MaterialTheme.colorScheme.surface)
-                // A custom bar (not a Material3 TopAppBar) must apply the top system insets
-                // itself. systemBars — not just statusBars — so the caption bar of a desktop
-                // window (Waydroid/DeX freeform) is respected too.
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+        modifier = barModifier,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Opened from another screen (the top bar's magnifier), search needs its own way

@@ -211,14 +211,16 @@ private fun RenderWord(
 
     when (word) {
         is RegularTextSegment -> {
-            val query = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+            val meta = LocalThreadItemMeta.current
+            val query = meta?.highlightQuery.orEmpty()
             if (query.isEmpty()) {
                 Text(word.segmentText)
             } else {
+                val matchTokens = !(meta?.highlightExact ?: false)
                 val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
                 val highlighted =
-                    remember(word.segmentText, query, highlightColor) {
-                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = true)
+                    remember(word.segmentText, query, highlightColor, matchTokens) {
+                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = matchTokens)
                     }
                 Text(highlighted)
             }
@@ -308,14 +310,16 @@ private fun RenderWord(
 
         // Unknown/other segments fall back to their raw text.
         else -> {
-            val query = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+            val meta = LocalThreadItemMeta.current
+            val query = meta?.highlightQuery.orEmpty()
             if (query.isEmpty()) {
                 Text(word.segmentText)
             } else {
+                val matchTokens = !(meta?.highlightExact ?: false)
                 val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
                 val highlighted =
-                    remember(word.segmentText, query, highlightColor) {
-                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = true)
+                    remember(word.segmentText, query, highlightColor, matchTokens) {
+                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = matchTokens)
                     }
                 Text(highlighted)
             }
@@ -358,14 +362,16 @@ private fun HashTagText(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val background = MaterialTheme.colorScheme.onBackground
-    val highlightQuery = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+    val meta = LocalThreadItemMeta.current
+    val highlightQuery = meta?.highlightQuery.orEmpty()
+    val matchTokens = !(meta?.highlightExact ?: false)
     val highlightColor = primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
     val hashtagIcon = remember(segment.hashtag) { checkForHashtagWithIcon(segment.hashtag) }
 
     val annotated =
-        remember(segment.segmentText, primary, background, highlightQuery, highlightColor) {
+        remember(segment.segmentText, primary, background, highlightQuery, highlightColor, matchTokens) {
             val tagText = "#${segment.hashtag}"
-            val ranges = if (highlightQuery.isEmpty()) emptyList() else findHighlightRanges(tagText, highlightQuery, matchTokens = true)
+            val ranges = if (highlightQuery.isEmpty()) emptyList() else findHighlightRanges(tagText, highlightQuery, matchTokens = matchTokens)
             buildAnnotatedString {
                 withStyle(SpanStyle(color = primary)) { append(tagText) }
                 if (ranges.isNotEmpty()) {

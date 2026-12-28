@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -53,7 +54,9 @@ import com.vitorpamplona.amethyst.commons.resources.notification_tab_web_of_trus
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
@@ -84,7 +87,9 @@ fun NotificationEveryoneTab(
     var menuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(selected) { if (!selected) menuOpen = false }
 
+    val floating = LocalDisplaySettings.current.modernFloatingBars
     Tab(
+        modifier = if (floating) Modifier.clip(FloatingTopPillShape) else Modifier,
         selected = selected,
         onClick = { if (selected) menuOpen = true else onSelect() },
         text = {

@@ -142,6 +142,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
 import com.vitorpamplona.amethyst.commons.ui.components.util.getText
 import com.vitorpamplona.amethyst.commons.ui.components.util.hasText
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTopChromeStripHeight
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ArrowBackIcon
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
@@ -421,29 +422,31 @@ private fun BrowserLauncher(
 
     Scaffold(
         topBar = {
-            OmniBar(
-                nav = nav,
-                field = field,
-                focused = focused,
-                onFocusChange = { focused = it },
-                onValueChange = ::onValueChange,
-                hasCompletion = ghostShowing,
-                onAcceptCompletion = {
-                    field = field.copy(selection = TextRange(field.text.length))
-                    ghost = null
-                },
-                onClear = {
-                    field = TextFieldValue("")
-                    ghost = null
-                },
-                onOpen = { open(field.text) },
-                onPasteAndGo =
-                    if (focused && field.text.isEmpty() && clipboardHasText) {
-                        { scope.launch { clipboard.getText()?.let(::open) } }
-                    } else {
-                        null
+            Box(Modifier.padding(top = LocalTopChromeStripHeight.current)) {
+                OmniBar(
+                    nav = nav,
+                    field = field,
+                    focused = focused,
+                    onFocusChange = { focused = it },
+                    onValueChange = ::onValueChange,
+                    hasCompletion = ghostShowing,
+                    onAcceptCompletion = {
+                        field = field.copy(selection = TextRange(field.text.length))
+                        ghost = null
                     },
-            )
+                    onClear = {
+                        field = TextFieldValue("")
+                        ghost = null
+                    },
+                    onOpen = { open(field.text) },
+                    onPasteAndGo =
+                        if (focused && field.text.isEmpty() && clipboardHasText) {
+                            { scope.launch { clipboard.getText()?.let(::open) } }
+                        } else {
+                            null
+                        },
+                )
+            }
         },
         bottomBar = {
             AppBottomBar(Route.Browser, nav, accountViewModel) { route -> nav.navBottomBar(route) }

@@ -148,6 +148,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.SpellCheckedOutlinedText
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTitleBarOverlay
 import com.vitorpamplona.amethyst.commons.ui.layouts.NavigationStyle
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.layouts.windowDragRegion
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.NavBarCatalog
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.NavBarItemDef
@@ -193,6 +194,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import org.jetbrains.compose.resources.StringResource
 
+private val DrawerGlassShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+
 @Composable
 fun DrawerContent(
     nav: INav,
@@ -200,9 +203,13 @@ fun DrawerContent(
     accountViewModel: AccountViewModel,
 ) {
     val titleBarOverlay = LocalTitleBarOverlay.current
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     ModalDrawerSheet(
+        modifier = if (translucent) Modifier.modernChromeSurface(shape = DrawerGlassShape, keepShape = true) else Modifier,
+        drawerShape = DrawerGlassShape,
         windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start),
-        drawerContainerColor = MaterialTheme.colorScheme.background,
+        drawerContainerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.background,
+        drawerContentColor = MaterialTheme.colorScheme.onBackground,
         drawerTonalElevation = 0.dp,
     ) {
         Box(Modifier.fillMaxSize()) {

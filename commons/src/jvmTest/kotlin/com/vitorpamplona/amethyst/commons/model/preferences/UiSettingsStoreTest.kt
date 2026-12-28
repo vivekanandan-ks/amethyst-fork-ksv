@@ -112,6 +112,12 @@ class UiSettingsStoreTest {
             assertTrue(settings.showProfileFollowersFeed)
             assertTrue(settings.showOnchainWallet)
             assertTrue(settings.showPayToZapChip)
+            assertTrue(settings.modernFloatingBars)
+            assertTrue(settings.modernTranslucentBlur)
+            assertTrue(settings.modernUiEnabled)
+            assertTrue(settings.modernFloatingToasts)
+            assertTrue(settings.modernAnimatedTabs)
+            assertTrue(settings.modernShowPostReactions)
 
             // and the ones that default off
             assertFalse(settings.showHomeConversationsTab)
@@ -119,8 +125,6 @@ class UiSettingsStoreTest {
             assertFalse(settings.dontShowPushNotificationSelector)
             assertFalse(settings.dontAskForNotificationPermissions)
             assertFalse(settings.dontShowOnchainPublicWarning)
-            assertFalse(settings.modernFloatingBars)
-            assertFalse(settings.modernTranslucentBlur)
         }
 
     /**
@@ -252,8 +256,12 @@ class UiSettingsStoreTest {
                     threadUnreadDotsEnabled = false,
                     threadFabEnabled = false,
                     threadPinSelfChainEnabled = false,
-                    modernFloatingBars = true,
-                    modernTranslucentBlur = true,
+                    modernFloatingBars = false,
+                    modernTranslucentBlur = false,
+                    modernUiEnabled = false,
+                    modernFloatingToasts = false,
+                    modernAnimatedTabs = false,
+                    modernShowPostReactions = false,
                 )
 
             store.save(settings)

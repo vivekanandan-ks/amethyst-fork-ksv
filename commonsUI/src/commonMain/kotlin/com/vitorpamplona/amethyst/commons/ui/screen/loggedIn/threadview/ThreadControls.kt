@@ -81,6 +81,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -144,6 +145,11 @@ import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuRow
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarEdgePadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingBarPillGap
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.ShorterTopAppBar
 import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.TitleIconModifier
@@ -403,7 +409,14 @@ fun ThreadTopBar(
             enter = expandVertically(tween(220)) + fadeIn(tween(180)),
             exit = shrinkVertically(tween(240)) + fadeOut(tween(180)),
         ) {
-            Surface(modifier = Modifier.fillMaxWidth(), tonalElevation = elevation) {
+            val display = LocalDisplaySettings.current
+            val floating = display.modernFloatingBars
+            val translucent = display.modernTranslucentBlur
+            Surface(
+                modifier = threadSecondaryBarModifier(floating, translucent),
+                color = if (floating || translucent) Color.Transparent else MaterialTheme.colorScheme.surface,
+                tonalElevation = if (floating || translucent) 0.dp else elevation,
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -641,7 +654,9 @@ fun ThreadTopBar(
         }
 
         if (viewState.jumpMode != ThreadJumpTarget.NONE) {
-            HorizontalDivider(thickness = DividerThickness)
+            if (!LocalDisplaySettings.current.modernFloatingBars) {
+                HorizontalDivider(thickness = DividerThickness)
+            }
             ThreadJumpMiniBar(
                 viewState = viewState,
                 hitCount = transform?.jumpHits?.size ?: 0,
@@ -671,6 +686,30 @@ private fun SortChip(
 }
 
 @Composable
+private fun threadSecondaryBarModifier(
+    floating: Boolean,
+    translucent: Boolean,
+): Modifier =
+    when {
+        floating -> {
+            Modifier
+                .fillMaxWidth()
+                .padding(start = FloatingBarEdgePadding, end = FloatingBarEdgePadding, top = FloatingBarPillGap)
+                .modernChromeSurface(shape = FloatingTabPillShape, isSecondaryPill = true)
+        }
+
+        translucent -> {
+            Modifier
+                .fillMaxWidth()
+                .modernChromeSurface(shape = RectangleShape, isSecondaryPill = true)
+        }
+
+        else -> {
+            Modifier.fillMaxWidth()
+        }
+    }
+
+@Composable
 private fun ThreadJumpMiniBar(
     viewState: ThreadViewState,
     hitCount: Int,
@@ -689,10 +728,13 @@ private fun ThreadJumpMiniBar(
             ThreadJumpTarget.NONE -> ""
         }
     val displayIndex = if (hitCount > 0) viewState.currentJumpIndex.coerceIn(0, hitCount - 1) + 1 else 0
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = threadSecondaryBarModifier(floating, translucent),
+        color = if (floating || translucent) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 8.dp),
@@ -702,7 +744,7 @@ private fun ThreadJumpMiniBar(
                 Row(
                     modifier =
                         Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(if (floating) FloatingTopPillShape else RoundedCornerShape(8.dp))
                             .clickable(onClick = { modeMenuOpen = true })
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -908,14 +950,17 @@ fun ThreadProgressiveFab(
         exit = fadeOut() + scaleOut(),
     ) {
         Box {
+            val fabDisplay = LocalDisplaySettings.current
+            val modernFab = fabDisplay.modernFloatingBars || fabDisplay.modernTranslucentBlur
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = if (modernFab) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                shadowElevation = 4.dp,
+                shadowElevation = if (modernFab) 0.dp else 4.dp,
                 modifier =
                     Modifier
                         .size(56.dp)
+                        .let { if (modernFab) it.modernChromeSurface(shape = CircleShape, isSecondaryPill = true, keepShape = true) else it }
                         .clip(CircleShape)
                         .combinedClickable(
                             role = Role.Button,

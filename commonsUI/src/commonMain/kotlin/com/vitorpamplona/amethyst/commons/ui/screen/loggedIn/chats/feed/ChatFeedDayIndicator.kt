@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.chats.ui.ChatDivisor
@@ -164,9 +165,10 @@ fun BoxScope.ChatFeedDayIndicator(
     listState: LazyListState,
     rows: List<Note>,
     docked: Boolean,
+    topOffset: Dp = 0.dp,
 ) {
     val latestRows by rememberUpdatedState(rows)
-    ChatFeedDayIndicator(listState, rows.size, docked) { index -> latestRows.getOrNull(index)?.createdAt() }
+    ChatFeedDayIndicator(listState, rows.size, docked, topOffset) { index -> latestRows.getOrNull(index)?.createdAt() }
 }
 
 /**
@@ -178,6 +180,7 @@ fun BoxScope.ChatFeedDayIndicator(
     listState: LazyListState,
     rowCount: Int,
     docked: Boolean,
+    topOffset: Dp = 0.dp,
     createdAtOf: (index: Int) -> Long?,
 ) {
     val latestCreatedAtOf by rememberUpdatedState(createdAtOf)
@@ -214,6 +217,7 @@ fun BoxScope.ChatFeedDayIndicator(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
+                    .padding(top = topOffset)
                     .fillMaxWidth()
                     .offset { IntOffset(0, current.offsetPx) }
                     .background(MaterialTheme.colorScheme.background)
@@ -230,7 +234,7 @@ fun BoxScope.ChatFeedDayIndicator(
             visible = current?.visible == true && createdAt != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = ChatDayPillTopPadding),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = topOffset + ChatDayPillTopPadding),
         ) {
             ChatDayPill(label)
         }

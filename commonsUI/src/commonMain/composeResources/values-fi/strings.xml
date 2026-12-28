@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">Näytä yläpalkki, syötevälilehdet ja alapalkki pyöristettyinä pillereinä syötteen päällä</string>
     <string name="modern_translucent_blur">Läpinäkyvyys ja sumennus</string>
     <string name="modern_translucent_blur_description">Tee navigointipalkeista läpikuultavia huurre-sumennuksella tuetuissa ympäristöissä</string>
+    <string name="modern_ui_enabled">Moderni käyttöliittymä</string>
+    <string name="modern_ui_enabled_description">Pääkytkin kelluville palkeille, himmennetylle sumennukselle, pilleri-ilmoituksille ja animoiduille välilehdille</string>
+    <string name="modern_floating_toasts">Kelluvat pilleri-ilmoitukset</string>
+    <string name="modern_floating_toasts_description">Näytä tiedotteet pieninä läpikuultavina pilleribannereina valintaikkunoiden sijaan</string>
+    <string name="modern_animated_tabs">Animoidut välilehdet ja merkit</string>
+    <string name="modern_animated_tabs_description">Lisää pehmeä kapseli-ilmaisin välilehdille ja jousianimaatio alapalkin lukemattomille pisteille</string>
+    <string name="modern_show_post_reactions">Julkaisujen sisäiset reaktiot</string>
+    <string name="modern_show_post_reactions_description">Näytä reaktioemoji-napit suoraan jokaisen julkaisun toimintorivin yläpuolella</string>
+    <string name="quick_action_quote_text">Lainaa tekstiä</string>
+    <string name="quote_select_text_hint">Valitse lainattava teksti</string>
 </resources>

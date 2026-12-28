@@ -12993,4 +12993,14 @@
     <string name="modern_floating_bars_description">Obere Leiste, Feed-Tabs und untere Leiste als abgerundete Pillen über dem Feed schweben lassen</string>
     <string name="modern_translucent_blur">Transparenz und Unschärfe</string>
     <string name="modern_translucent_blur_description">Navigationsleisten transparent mit mattierter Unschärfe darstellen, sofern unterstützt</string>
+    <string name="modern_ui_enabled">Moderne Oberfläche</string>
+    <string name="modern_ui_enabled_description">Hauptschalter für schwebende Leisten, mattierten Weichzeichner, Pillen-Hinweise und animierte Tabs</string>
+    <string name="modern_floating_toasts">Schwebende Pillen-Hinweise</string>
+    <string name="modern_floating_toasts_description">Informationshinweise als kompakte durchscheinende Pillen-Banner statt als Dialoge anzeigen</string>
+    <string name="modern_animated_tabs">Animierte Tabs und Hinweise</string>
+    <string name="modern_animated_tabs_description">Weichen Kapsel-Indikator für Tabs und Federanimation für Ungelesen-Punkte in der unteren Leiste hinzufügen</string>
+    <string name="modern_show_post_reactions">Beitragsreaktionen direkt anzeigen</string>
+    <string name="modern_show_post_reactions_description">Reaktions-Emoji-Pills direkt über der Aktionsleiste jedes Beitrags anzeigen</string>
+    <string name="quick_action_quote_text">Text zitieren</string>
+    <string name="quote_select_text_hint">Text zum Zitieren auswählen</string>
 </resources>

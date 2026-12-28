@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">A felső sáv, a hírfolyam lapjai és az alsó sáv lekerekített kapszulaként lebegnek a hírfolyam felett</string>
     <string name="modern_translucent_blur">Átlátszóság és elmosás</string>
     <string name="modern_translucent_blur_description">A navigációs sávok áttetszőek legyenek matt elmosással, ahol támogatott</string>
+    <string name="modern_ui_enabled">Modern felület</string>
+    <string name="modern_ui_enabled_description">Főkapcsoló a lebegő sávokhoz, matt elmosáshoz, kapszula értesítésekhez és animált lapokhoz</string>
+    <string name="modern_floating_toasts">Lebegő kapszula értesítések</string>
+    <string name="modern_floating_toasts_description">Tájékoztató üzenetek megjelenítése kompakt áttetsző kapszulasávként párbeszédablak helyett</string>
+    <string name="modern_animated_tabs">Animált lapok és jelvények</string>
+    <string name="modern_animated_tabs_description">Finom kapszula lapjelző és rugós animáció hozzáadása az alsó sáv olvasatlan pontjaihoz</string>
+    <string name="modern_show_post_reactions">Beágyazott bejegyzés-reakciók</string>
+    <string name="modern_show_post_reactions_description">Reakció emoji kapszulák megjelenítése közvetlenül minden bejegyzés műveletsora felett</string>
+    <string name="quick_action_quote_text">Szöveg idézése</string>
+    <string name="quote_select_text_hint">Válassz szöveget az idézéshez</string>
 </resources>

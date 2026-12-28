@@ -20,12 +20,9 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.rememberCallStarter
@@ -70,17 +67,15 @@ fun ChatroomScreen(
         accountViewModel = accountViewModel,
         allowBarHide = false,
     ) {
-        Column(Modifier.padding(it)) {
-            ChatroomView(
-                room = roomId,
-                draftMessage = draftMessage,
-                attachmentUri = attachmentUri,
-                replyToNote = replyToNote,
-                editFromDraft = editFromDraft,
-                expiresDays = expiresDays,
-                accountViewModel = accountViewModel,
-                nav = nav,
-            )
-        }
+        ChatroomView(
+            room = roomId,
+            draftMessage = draftMessage,
+            attachmentUri = attachmentUri,
+            replyToNote = replyToNote,
+            editFromDraft = editFromDraft,
+            expiresDays = expiresDays,
+            accountViewModel = accountViewModel,
+            nav = nav,
+        )
     }
 }

@@ -74,7 +74,11 @@ import com.vitorpamplona.amethyst.commons.ui.components.CrossfadeIfEnabled
 import com.vitorpamplona.amethyst.commons.ui.components.LocalInlineQuoteRenderer
 import com.vitorpamplona.amethyst.commons.ui.components.ProvideMediaBleed
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.note.ClickableQuoteBlock
 import com.vitorpamplona.amethyst.commons.ui.note.LoadUser
+import com.vitorpamplona.amethyst.commons.ui.note.LocalCurrentNoteParentId
+import com.vitorpamplona.amethyst.commons.ui.note.LocalQuoteJump
+import com.vitorpamplona.amethyst.commons.ui.note.splitMarkdownQuotes
 import com.vitorpamplona.amethyst.commons.ui.richtext.CreateClickableTextWithEmoji
 import com.vitorpamplona.amethyst.commons.ui.richtext.CreateTextWithEmoji
 import com.vitorpamplona.amethyst.commons.ui.richtext.HashtagIcon
@@ -117,6 +121,44 @@ fun RichTextViewer(
 ) {
     val platform = LocalRichTextPlatform.current
     val highlightQuery = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+    val quoteJump = LocalQuoteJump.current
+    val parentId = LocalCurrentNoteParentId.current
+    val quoteSegments =
+        remember(content, quoteJump, parentId, highlightQuery) {
+            if (quoteJump != null && parentId != null && highlightQuery.isEmpty() && content.contains('>')) {
+                splitMarkdownQuotes(content).takeIf { list -> list.any { it.isQuote } }
+            } else {
+                null
+            }
+        }
+
+    if (quoteSegments != null && quoteJump != null && parentId != null) {
+        Column(modifier = modifier) {
+            quoteSegments.forEach { seg ->
+                if (seg.isQuote) {
+                    ClickableQuoteBlock(text = seg.text) {
+                        quoteJump(parentId, seg.text)
+                    }
+                } else if (seg.text.isNotBlank()) {
+                    RichTextViewer(
+                        content = seg.text,
+                        canPreview = canPreview,
+                        quotesLeft = quotesLeft,
+                        modifier = Modifier,
+                        tags = tags,
+                        backgroundColor = backgroundColor,
+                        callbackUri = callbackUri,
+                        authorPubKey = authorPubKey,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                        rendering = rendering,
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val isMarkdown = remember(content, rendering) { rendering.isMarkdown(content) }
 
     Column(modifier = modifier) {

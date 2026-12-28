@@ -74,11 +74,13 @@ import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
 import com.vitorpamplona.amethyst.commons.ui.components.rememberEnterSendsMessage
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.components.sendOnEnter
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.EmptyNav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ClickableUserPicture
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.note.timeAheadNoDot
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.RoomChatFileUploadDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.DisplayReplyingToNote
 import com.vitorpamplona.amethyst.commons.ui.stringRes
@@ -260,6 +262,8 @@ fun EditField(
     onPickSuggestion: () -> Boolean = { false },
 ) {
     val enterSends = rememberEnterSendsMessage()
+    val display = LocalDisplaySettings.current
+    val modernField = display.modernFloatingBars || display.modernTranslucentBlur
 
     ThinPaddingTextField(
         state = channelScreenModel.message,
@@ -271,6 +275,7 @@ fun EditField(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it }
                 .testTag("private-dm-message")
                 .sendOnEnter(
                     enabled = enterSends,
@@ -296,10 +301,19 @@ fun EditField(
             KeyboardLeadingIcon(channelScreenModel, accountViewModel)
         },
         colors =
-            TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
+            if (modernField) {
+                TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                )
+            } else {
+                TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                )
+            },
         spellCheck = true,
         outputTransformation = rememberUrlUserTagOutputTransformation(),
     )

@@ -586,11 +586,13 @@ open class BaseAccountViewModel(
                     account.createReactionEvent(note, reaction)?.let { (event, relays) ->
                         account.consumeReactionEvent(event)
 
-                        broadcastTracker.trackBroadcast(
-                            event = event,
-                            relays = relays,
-                            client = account.client,
-                        )
+                        account.scope.launch(Dispatchers.IO) {
+                            broadcastTracker.trackBroadcast(
+                                event = event,
+                                relays = relays,
+                                client = account.client,
+                            )
+                        }
                     }
                 } else {
                     // Fire-and-forget (original behavior). When PoW mining is

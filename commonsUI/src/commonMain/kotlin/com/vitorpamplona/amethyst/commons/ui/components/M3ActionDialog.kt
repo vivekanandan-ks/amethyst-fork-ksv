@@ -20,6 +20,7 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,9 +52,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
+import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.Font12SP
 import com.vitorpamplona.amethyst.commons.ui.theme.Font14SP
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20Modifier
+import com.vitorpamplona.amethyst.commons.ui.theme.isLight
+
+@Composable
+private fun dialogSurfaceColors(): Pair<Color, BorderStroke?> {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    if (!translucent) return scheme.surfaceContainerHigh to null
+    val rimColor = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+    return scheme.surfaceContainerHigh.copy(alpha = 0.88f) to BorderStroke(0.5.dp, rimColor)
+}
 
 @Composable
 fun M3ActionDialog(
@@ -60,10 +73,12 @@ fun M3ActionDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val (containerColor, border) = dialogSurfaceColors()
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = containerColor,
+            border = border,
         ) {
             Column(
                 modifier =
@@ -102,10 +117,12 @@ fun M3LazyActionDialog(
     listModifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    val (containerColor, border) = dialogSurfaceColors()
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = containerColor,
+            border = border,
         ) {
             Column(modifier = Modifier.padding(vertical = 20.dp)) {
                 Text(
@@ -141,10 +158,17 @@ fun M3ActionSectionLabel(label: String) {
 
 @Composable
 fun M3ActionSection(content: @Composable ColumnScope.() -> Unit) {
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val color =
+        if (translucent) {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     Surface(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = color,
     ) {
         Column {
             content()

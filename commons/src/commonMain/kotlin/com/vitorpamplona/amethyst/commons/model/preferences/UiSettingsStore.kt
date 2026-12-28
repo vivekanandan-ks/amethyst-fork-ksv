@@ -33,8 +33,12 @@ import com.vitorpamplona.amethyst.commons.model.AccentColorType
 import com.vitorpamplona.amethyst.commons.model.BooleanType
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.ConnectivityType
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_ANIMATED_TABS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_BARS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_TOASTS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_SHOW_POST_REACTIONS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_TRANSLUCENT_BLUR
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_UI_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_COLORS_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FAB_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_FOCUSED_HIGHLIGHT_ENABLED
@@ -184,6 +188,10 @@ class UiSettingsStore(
         val UI_THREAD_FOCUSED_POST_COLOR = stringPreferencesKey("ui.thread_focused_post_color")
         val UI_MODERN_FLOATING_BARS = booleanPreferencesKey("ui.modern_floating_bars")
         val UI_MODERN_TRANSLUCENT_BLUR = booleanPreferencesKey("ui.modern_translucent_blur")
+        val UI_MODERN_UI_ENABLED = booleanPreferencesKey("ui.modern_ui_enabled")
+        val UI_MODERN_FLOATING_TOASTS = booleanPreferencesKey("ui.modern_floating_toasts")
+        val UI_MODERN_ANIMATED_TABS = booleanPreferencesKey("ui.modern_animated_tabs")
+        val UI_MODERN_SHOW_POST_REACTIONS = booleanPreferencesKey("ui.modern_show_post_reactions")
 
         private fun decodeOptionalThreadColor(raw: String?): ThreadLevelColor? = raw?.trim()?.let { name -> ThreadLevelColor.entries.firstOrNull { it.name == name } }
 
@@ -292,6 +300,10 @@ class UiSettingsStore(
                 threadFocusedPostColor = decodeOptionalThreadColor(preferences[UI_THREAD_FOCUSED_POST_COLOR]),
                 modernFloatingBars = preferences[UI_MODERN_FLOATING_BARS] ?: DEFAULT_MODERN_FLOATING_BARS,
                 modernTranslucentBlur = preferences[UI_MODERN_TRANSLUCENT_BLUR] ?: DEFAULT_MODERN_TRANSLUCENT_BLUR,
+                modernUiEnabled = preferences[UI_MODERN_UI_ENABLED] ?: DEFAULT_MODERN_UI_ENABLED,
+                modernFloatingToasts = preferences[UI_MODERN_FLOATING_TOASTS] ?: DEFAULT_MODERN_FLOATING_TOASTS,
+                modernAnimatedTabs = preferences[UI_MODERN_ANIMATED_TABS] ?: DEFAULT_MODERN_ANIMATED_TABS,
+                modernShowPostReactions = preferences[UI_MODERN_SHOW_POST_REACTIONS] ?: DEFAULT_MODERN_SHOW_POST_REACTIONS,
             )
         }
 
@@ -360,6 +372,10 @@ class UiSettingsStore(
             preferences.putOptionalThreadColor(UI_THREAD_FOCUSED_POST_COLOR, sharedSettings.threadFocusedPostColor)
             preferences[UI_MODERN_FLOATING_BARS] = sharedSettings.modernFloatingBars
             preferences[UI_MODERN_TRANSLUCENT_BLUR] = sharedSettings.modernTranslucentBlur
+            preferences[UI_MODERN_UI_ENABLED] = sharedSettings.modernUiEnabled
+            preferences[UI_MODERN_FLOATING_TOASTS] = sharedSettings.modernFloatingToasts
+            preferences[UI_MODERN_ANIMATED_TABS] = sharedSettings.modernAnimatedTabs
+            preferences[UI_MODERN_SHOW_POST_REACTIONS] = sharedSettings.modernShowPostReactions
         }
 
         /**

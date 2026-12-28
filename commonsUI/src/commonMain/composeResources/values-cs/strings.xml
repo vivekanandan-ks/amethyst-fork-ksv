@@ -14018,4 +14018,14 @@
     <string name="modern_floating_bars_description">Zobrazit horní lištu, záložky zdroje a spodní lištu jako zaoblené pilulky nad obsahem</string>
     <string name="modern_translucent_blur">Průhlednost a rozostření</string>
     <string name="modern_translucent_blur_description">Zprůhlednit navigační lišty s matným rozostřením, kde je to podporováno</string>
+    <string name="modern_ui_enabled">Moderní rozhraní</string>
+    <string name="modern_ui_enabled_description">Hlavní přepínač pro plovoucí lišty, matné rozostření, kapslová upozornění a animované panely</string>
+    <string name="modern_floating_toasts">Plovoucí kapslová upozornění</string>
+    <string name="modern_floating_toasts_description">Zobrazovat informační oznámení jako kompaktní průsvitné pilulky místo dialogů</string>
+    <string name="modern_animated_tabs">Animované panely a odznaky</string>
+    <string name="modern_animated_tabs_description">Přidat jemný kapslový indikátor panelů a pružinovou animaci teček nepřečtených položek</string>
+    <string name="modern_show_post_reactions">Vložené reakce u příspěvků</string>
+    <string name="modern_show_post_reactions_description">Zobrazovat pilulky s emoji reakcemi přímo nad řádkem akcí u každého příspěvku</string>
+    <string name="quick_action_quote_text">Citovat text</string>
+    <string name="quote_select_text_hint">Vyberte text k citaci</string>
 </resources>

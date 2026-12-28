@@ -12383,4 +12383,14 @@
     <string name="modern_floating_bars_description">將頂欄、動態分頁欄和底欄以圓角膠囊形式懸浮在內容上方</string>
     <string name="modern_translucent_blur">透明與模糊</string>
     <string name="modern_translucent_blur_description">在支援的裝置上為導覽列啟用半透明磨砂模糊效果</string>
+    <string name="modern_ui_enabled">現代介面</string>
+    <string name="modern_ui_enabled_description">懸浮欄、磨砂模糊、膠囊提示及動畫分頁的總開關</string>
+    <string name="modern_floating_toasts">懸浮膠囊提示</string>
+    <string name="modern_floating_toasts_description">將提示資訊顯示為精簡的半透明膠囊橫額，而非對話框</string>
+    <string name="modern_animated_tabs">動畫分頁與徽章</string>
+    <string name="modern_animated_tabs_description">為分頁加入柔和的膠囊指示器，並為底欄未讀圓點加入彈性動畫</string>
+    <string name="modern_show_post_reactions">貼文內聯回應</string>
+    <string name="modern_show_post_reactions_description">直接在每則貼文的操作列上方顯示回應表情膠囊</string>
+    <string name="quick_action_quote_text">引用文字</string>
+    <string name="quote_select_text_hint">選擇要引用的文字</string>
 </resources>

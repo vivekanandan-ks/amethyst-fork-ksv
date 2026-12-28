@@ -12954,4 +12954,14 @@
     <string name="modern_floating_bars_description">উপরের বার, ফিড ট্যাব এবং নিচের বার ফিডের উপরে গোলাকার পিল হিসেবে ভাসিয়ে দেখান</string>
     <string name="modern_translucent_blur">স্বচ্ছতা ও ব্লার</string>
     <string name="modern_translucent_blur_description">সমর্থিত হলে নেভিগেশন বারগুলোকে আংশিক স্বচ্ছ ও ফ্রস্টেড ব্লার করুন</string>
+    <string name="modern_ui_enabled">আধুনিক UI</string>
+    <string name="modern_ui_enabled_description">ভাসমান বার, ফ্রস্টেড ব্লার, পিল টোস্ট এবং অ্যানিমেটেড ট্যাবের মূল সুইচ</string>
+    <string name="modern_floating_toasts">ভাসমান পিল টোস্ট</string>
+    <string name="modern_floating_toasts_description">ডায়ালগের বদলে তথ্যমূলক বার্তা ছোট স্বচ্ছ পিল ব্যানার হিসেবে দেখান</string>
+    <string name="modern_animated_tabs">অ্যানিমেটেড ট্যাব ও ব্যাজ</string>
+    <string name="modern_animated_tabs_description">নরম ক্যাপসুল ট্যাব নির্দেশক এবং নিচের বারের অপঠিত বিন্দুতে স্প্রিং অ্যানিমেশন যোগ করুন</string>
+    <string name="modern_show_post_reactions">পোস্টে সরাসরি প্রতিক্রিয়া</string>
+    <string name="modern_show_post_reactions_description">প্রতিটি পোস্টের অ্যাকশন সারির ঠিক উপরে প্রতিক্রিয়া ইমোজি পিল দেখান</string>
+    <string name="quick_action_quote_text">লেখা উদ্ধৃত করুন</string>
+    <string name="quote_select_text_hint">উদ্ধৃত করতে লেখা নির্বাচন করুন</string>
 </resources>

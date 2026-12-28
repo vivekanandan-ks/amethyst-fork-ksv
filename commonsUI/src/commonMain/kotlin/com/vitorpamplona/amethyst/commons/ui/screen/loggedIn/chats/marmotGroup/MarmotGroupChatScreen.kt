@@ -24,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -139,14 +138,12 @@ fun MarmotGroupChatScreen(
         accountViewModel = accountViewModel,
         allowBarHide = false,
     ) {
-        Column(Modifier.padding(it)) {
-            MarmotGroupChatView(
-                nostrGroupId = nostrGroupId,
-                draftMessage = draftMessage,
-                replyToInnerNote = replyToInnerNote,
-                accountViewModel = accountViewModel,
-                nav = nav,
-            )
-        }
+        MarmotGroupChatView(
+            nostrGroupId = nostrGroupId,
+            draftMessage = draftMessage,
+            replyToInnerNote = replyToInnerNote,
+            accountViewModel = accountViewModel,
+            nav = nav,
+        )
     }
 }
