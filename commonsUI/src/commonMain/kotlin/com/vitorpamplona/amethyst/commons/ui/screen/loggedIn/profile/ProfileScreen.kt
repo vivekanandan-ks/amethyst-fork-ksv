@@ -102,6 +102,7 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.LocalBackToTop
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabBarPill
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.ModernTabPillIndicator
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.platform.AppBottomBar
@@ -133,6 +134,8 @@ import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
 import com.vitorpamplona.amethyst.commons.ui.theme.Size8dp
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.amethyst.commons.viewmodels.UserExternalIdentitiesViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -391,9 +394,14 @@ fun ProfileScreen(
     // The tabs' feeds report here. Going back to the top also brings the profile header back.
     val backToTop = remember { BackToTopState { coroutineScope.launch { scrollState.animateScrollTo(0) } } }
 
+    val display = LocalDisplaySettings.current
+    val profileHazeState = if (display.modernTranslucentBlur && !display.performanceMode) rememberHazeState() else null
+
     Scaffold(
         topBar = {
-            ProfileTopBar(baseUser, accountViewModel, nav)
+            CompositionLocalProvider(LocalChromeHazeState provides profileHazeState) {
+                ProfileTopBar(baseUser, accountViewModel, nav)
+            }
         },
         // Status-bar handling is done inside RenderSurface, but the bottom inset must stay:
         // when AppBottomBar renders nothing (pushed entries on phones, all large-screen
@@ -414,7 +422,12 @@ fun ProfileScreen(
         },
         floatingActionButton = { BackToTopButton(backToTop) },
     ) { padding ->
-        Box(modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        Box(
+            modifier =
+                Modifier
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .let { if (profileHazeState != null) it.hazeSource(profileHazeState) else it },
+        ) {
             RenderSurface(scrollState) { tabRowModifier: Modifier, pagerModifier: Modifier ->
                 CompositionLocalProvider(LocalBackToTop provides backToTop) {
                     RenderScreen(

@@ -20,9 +20,10 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.header
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,19 +44,16 @@ import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.more_options
 import com.vitorpamplona.amethyst.commons.resources.search_button
 import com.vitorpamplona.amethyst.commons.search.SearchSeed
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.ShorterTopAppBar
 import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.searchRouteFor
 import com.vitorpamplona.amethyst.commons.ui.note.ArrowBackIcon
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
-import com.vitorpamplona.amethyst.commons.ui.theme.ButtonBorder
 import com.vitorpamplona.amethyst.commons.ui.theme.ZeroPadding
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
-
-private val PhotoPillBackground = Color.Black.copy(alpha = 0.45f)
-private val PhotoPillRim = Color.White.copy(alpha = 0.16f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,13 +62,8 @@ fun ProfileTopBar(
     accountViewModel: AccountViewModel,
     nav: INav,
 ) {
-    val adaptive = LocalDisplaySettings.current.modernTranslucentBlur
-    val pillColors =
-        ButtonDefaults.buttonColors(
-            containerColor = if (adaptive) PhotoPillBackground else MaterialTheme.colorScheme.background,
-        )
-    val iconTint = if (adaptive) Color.White else MaterialTheme.colorScheme.placeholderText
-    val pillRim = if (adaptive) Modifier.border(0.5.dp, PhotoPillRim, ButtonBorder) else Modifier
+    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
+    val iconTint = if (translucent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.placeholderText
 
     ShorterTopAppBar(
         title = {},
@@ -81,12 +74,10 @@ fun ProfileTopBar(
             ),
         navigationIcon = {
             if (nav.canPop()) {
-                Button(
-                    modifier = Modifier.padding(start = 10.dp).size(30.dp).then(pillRim),
+                ProfileTopBarCircleButton(
+                    modifier = Modifier.padding(start = 10.dp),
+                    translucent = translucent,
                     onClick = nav::popBack,
-                    shape = ButtonBorder,
-                    colors = pillColors,
-                    contentPadding = ZeroPadding,
                 ) {
                     ArrowBackIcon(tint = iconTint)
                 }
@@ -98,12 +89,10 @@ fun ProfileTopBar(
             // Search this person's posts. Styled as the other floating buttons here rather than a
             // plain icon: this bar sits over the profile banner, where a bare icon can land on an
             // image and disappear.
-            Button(
-                modifier = Modifier.padding(end = 10.dp).size(30.dp).then(pillRim),
+            ProfileTopBarCircleButton(
+                modifier = Modifier.padding(end = 10.dp),
+                translucent = translucent,
                 onClick = { nav.nav(searchRouteFor(SearchSeed.byAuthor(baseUser.pubkeyHex))) },
-                shape = ButtonBorder,
-                colors = pillColors,
-                contentPadding = ZeroPadding,
             ) {
                 Icon(
                     tint = iconTint,
@@ -112,12 +101,10 @@ fun ProfileTopBar(
                 )
             }
 
-            Button(
-                modifier = Modifier.padding(end = 10.dp).size(30.dp).then(pillRim),
+            ProfileTopBarCircleButton(
+                modifier = Modifier.padding(end = 10.dp),
+                translucent = translucent,
                 onClick = { popupExpanded = true },
-                shape = ButtonBorder,
-                colors = pillColors,
-                contentPadding = ZeroPadding,
             ) {
                 Icon(
                     tint = iconTint,
@@ -133,5 +120,32 @@ fun ProfileTopBar(
                 )
             }
         },
+    )
+}
+
+@Composable
+private fun ProfileTopBarCircleButton(
+    modifier: Modifier,
+    translucent: Boolean,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val surfaceModifier =
+        if (translucent) {
+            Modifier.modernChromeSurface(shape = CircleShape, keepShape = true)
+        } else {
+            Modifier
+        }
+    val colors =
+        ButtonDefaults.buttonColors(
+            containerColor = if (translucent) Color.Transparent else MaterialTheme.colorScheme.background,
+        )
+    Button(
+        modifier = modifier.size(30.dp).then(surfaceModifier),
+        onClick = onClick,
+        shape = CircleShape,
+        colors = colors,
+        contentPadding = ZeroPadding,
+        content = content,
     )
 }

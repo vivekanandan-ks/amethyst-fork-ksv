@@ -23,16 +23,21 @@
 package com.vitorpamplona.amethyst.commons.ui.broadcast
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.Absolute.spacedBy
@@ -62,18 +67,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.defaults.Constants
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -108,6 +122,7 @@ import com.vitorpamplona.quartz.nip18Reposts.RepostEvent
 import com.vitorpamplona.quartz.utils.TimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -133,14 +148,79 @@ fun MultiBroadcastDetailsSheet(
     if (LocalDisplaySettings.current.modernTranslucentBlur) {
         // In-window overlay so Haze can blur the real app content behind the sheet (ModalBottomSheet uses a separate window).
         PlatformBackHandler(onBack = onDismiss)
-        val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.85f).toDp() }
+        val density = LocalDensity.current
+        val maxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * 0.85f).toDp() }
+        val dismissThresholdPx = with(density) { 120.dp.toPx() }
+        val dismissVelocityPx = with(density) { 900.dp.toPx() }
+        val dragOffsetY = remember { Animatable(0f) }
+        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+        val scope = rememberCoroutineScope()
+
+        fun settle(velocityY: Float) {
+            val targetHeight = if (sheetHeightPx > 0f) sheetHeightPx else dismissThresholdPx * 3f
+            val shouldDismiss = dragOffsetY.value > minOf(dismissThresholdPx, targetHeight * 0.25f) || velocityY > dismissVelocityPx
+            scope.launch {
+                if (shouldDismiss) {
+                    dragOffsetY.animateTo(targetHeight, tween(durationMillis = 180))
+                    onDismiss()
+                } else {
+                    dragOffsetY.animateTo(0f, spring())
+                }
+            }
+        }
+
+        val draggableState =
+            rememberDraggableState { delta ->
+                scope.launch { dragOffsetY.snapTo((dragOffsetY.value + delta).coerceAtLeast(0f)) }
+            }
+        val nestedScroll =
+            remember(dismissThresholdPx, dismissVelocityPx) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (available.y < 0f && dragOffsetY.value > 0f) {
+                            val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
+                            val consumedY = next - dragOffsetY.value
+                            scope.launch { dragOffsetY.snapTo(next) }
+                            return Offset(0f, consumedY)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (available.y > 0f) {
+                            val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
+                            scope.launch { dragOffsetY.snapTo(next) }
+                            return Offset(0f, available.y)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (dragOffsetY.value > 0f) {
+                            settle(available.y)
+                            return available
+                        }
+                        return Velocity.Zero
+                    }
+                }
+            }
+
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.32f))
-                        .clickable(
+                        .drawBehind {
+                            val progress = if (sheetHeightPx > 0f) (dragOffsetY.value / sheetHeightPx).coerceIn(0f, 1f) else 0f
+                            drawRect(Color.Black.copy(alpha = 0.32f * (1f - progress)))
+                        }.clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = onDismiss,
@@ -155,7 +235,14 @@ fun MultiBroadcastDetailsSheet(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .heightIn(max = maxHeight)
-                        .modernChromeSurface(shape = BroadcastSheetGlassShape, keepShape = true)
+                        .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                        .graphicsLayer { translationY = dragOffsetY.value }
+                        .nestedScroll(nestedScroll)
+                        .draggable(
+                            state = draggableState,
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { velocity -> settle(velocity) },
+                        ).modernChromeSurface(shape = BroadcastSheetGlassShape, keepShape = true)
                         .navigationBarsPadding(),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {

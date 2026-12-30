@@ -286,6 +286,8 @@ private fun HomePages(
                                 Tab(
                                     modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                                     selected = selectedTab == index,
+                                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                                    unselectedContentColor = MaterialTheme.colorScheme.onBackground,
                                     text = { Text(text = stringRes(tab.resource)) },
                                     onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
                                 )

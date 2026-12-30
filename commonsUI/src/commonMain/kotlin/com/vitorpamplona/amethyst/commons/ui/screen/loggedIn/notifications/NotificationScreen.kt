@@ -260,6 +260,8 @@ private fun SplitNotificationsScaffold(
                             Tab(
                                 modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                                 selected = pagerState.currentPage == 0,
+                                selectedContentColor = MaterialTheme.colorScheme.primary,
+                                unselectedContentColor = MaterialTheme.colorScheme.onBackground,
                                 text = { Text(stringRes(Res.string.notification_tab_following)) },
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
                             )

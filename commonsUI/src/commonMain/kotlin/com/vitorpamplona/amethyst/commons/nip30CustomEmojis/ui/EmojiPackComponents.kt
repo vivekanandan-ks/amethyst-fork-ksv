@@ -46,9 +46,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,6 +71,8 @@ import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.PendingActions.Key.InList
 import com.vitorpamplona.amethyst.commons.model.PendingActions.ListKind
+import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
+import com.vitorpamplona.amethyst.commons.model.cache.filterIntoSet
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.relayClient.event.observeNoteEvent
 import com.vitorpamplona.amethyst.commons.resources.Res
@@ -100,7 +104,9 @@ import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip30CustomEmoji.EmojiUrlTag
 import com.vitorpamplona.quartz.nip30CustomEmoji.pack.EmojiPackEvent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The shortcode fragments the reader is searching for, so a pack card drawn inside search results
@@ -110,6 +116,82 @@ import kotlinx.coroutines.launch
  * should recompose, not every result the provider wraps.
  */
 val LocalEmojiSearchTerms = compositionLocalOf { EmojiSearch.Terms.EMPTY }
+
+@Immutable
+data class CustomEmojiTarget(
+    val url: String,
+    val code: String? = null,
+)
+
+/** App-wide click handler for inline custom emojis (posts, bios, descriptions). */
+val LocalCustomEmojiClick = compositionLocalOf<((CustomEmojiTarget) -> Unit)?> { null }
+
+private suspend fun findEmojiPackMatch(
+    url: String,
+    accountViewModel: AccountViewModel,
+): Pair<Note?, String?> =
+    withContext(Dispatchers.Default) {
+        val myPacks = accountViewModel.account.emoji.myPacks.value
+        for (group in myPacks) {
+            val match = group.emojis.firstOrNull { it.link == url }
+            if (match != null) {
+                val note = LocalCache.getAddressableNoteIfExists(group.address)
+                if (note?.event is EmojiPackEvent) return@withContext note to match.code
+            }
+        }
+        val preferredIds = accountViewModel.account.emoji.selectedPackIds.value
+        val candidates =
+            LocalCache.addressables.filterIntoSet(EmojiPackEvent.KIND) { _, note ->
+                val event = note.event
+                event is EmojiPackEvent && event.publicEmojis().any { it.url == url }
+            }
+        val best =
+            candidates
+                .sortedWith(
+                    compareByDescending<Note> { it.idHex in preferredIds }
+                        .thenByDescending { it.createdAt() ?: 0L },
+                ).firstOrNull()
+        val code = (best?.event as? EmojiPackEvent)?.publicEmojis()?.firstOrNull { it.url == url }?.code
+        best to code
+    }
+
+/**
+ * Looks up the kind 30030 pack containing [target] in the user's packs or [LocalCache]. Opens
+ * [EmojiPackSheet] (with Add/Remove pack and full grid) when found, else [EmojiPreviewDialog].
+ */
+@Composable
+fun CustomEmojiPackLookupHost(
+    target: CustomEmojiTarget,
+    accountViewModel: AccountViewModel,
+    nav: INav?,
+    onDismiss: () -> Unit,
+) {
+    val result by produceState<Pair<Note?, String?>?>(null, target.url) {
+        value = findEmojiPackMatch(target.url, accountViewModel)
+    }
+    val resolved = result ?: return
+    val packNote = resolved.first
+    if (packNote != null) {
+        EmojiPackSheet(
+            packNote = packNote,
+            accountViewModel = accountViewModel,
+            onDismiss = onDismiss,
+        )
+    } else {
+        val code =
+            resolved.second ?: target.code ?: target.url
+                .substringAfterLast('/')
+                .substringBefore('.')
+                .ifBlank { "emoji" }
+        EmojiPreviewDialog(
+            emoji = EmojiUrlTag(code, target.url),
+            packNote = null,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            onDismiss = onDismiss,
+        )
+    }
+}
 
 /**
  * Whether [packNote] is in the account's emoji list (kind 10030). False while that list has not

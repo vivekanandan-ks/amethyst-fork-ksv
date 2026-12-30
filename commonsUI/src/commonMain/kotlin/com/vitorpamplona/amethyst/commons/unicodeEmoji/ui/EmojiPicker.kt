@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -152,6 +153,7 @@ private val NoPacks: StateFlow<List<EmojiPackGroup>> = MutableStateFlow(emptyLis
 private val NoEmojis: StateFlow<List<EmojiMedia>> = MutableStateFlow(emptyList())
 
 private const val TAG = "EmojiPicker"
+private const val DEFAULT_PACK_KEY = "default"
 
 /**
  * A composer button that opens the emoji picker and writes the choice into [field] at the
@@ -307,6 +309,7 @@ fun EmojiPicker(
     onClose: (() -> Unit)? = null,
     choosing: EmojiChoices? = null,
     fillHeight: Boolean = false,
+    showFavorites: Boolean = true,
 ) {
     val catalog by produceState(UnicodeEmojiPalette.cachedOrNull()) {
         if (value == null) {
@@ -360,8 +363,9 @@ fun EmojiPicker(
         val text = search.text.toString().trim()
         val query = text.removePrefix(":").removeSuffix(":")
         if (query.isEmpty()) {
-            val sections = rememberSections(loaded, if (choosing == null) favorites else emptyList(), packs, shortcodes, everyPackEmoji = choosing != null)
-            SectionedPalette(sections, tone, choosing, gridModifier, onPick)
+            val unicodeSections = rememberUnicodeSections(loaded, if (choosing == null && showFavorites) favorites else emptyList())
+            val customPackSections = rememberCustomPackSections(packs, shortcodes, everyPackEmoji = choosing != null)
+            SectionedPalette(unicodeSections, customPackSections, tone, choosing, gridModifier, onPick)
         } else {
             val typed = if (choosing != null) remember(text, loaded) { typedEmoji(text, loaded) } else null
             SearchResults(loaded, customEmojis, query, typed, tone, choosing, gridModifier, onPick)
@@ -467,20 +471,14 @@ private fun EmojiSearchField(
 }
 
 @Composable
-private fun rememberSections(
+private fun rememberUnicodeSections(
     catalog: UnicodeEmojiCatalog,
     favorites: List<Favorite>,
-    packs: List<EmojiPackGroup>,
-    shortcodes: List<EmojiMedia>,
-    everyPackEmoji: Boolean,
 ): List<PaletteSection> {
     val favoritesLabel = stringRes(Res.string.emoji_picker_favorites)
     val groupLabels = catalog.groups.map { it.label() }
 
-    return remember(catalog, favorites, packs, shortcodes, everyPackEmoji, favoritesLabel, groupLabels) {
-        // A note carries one emoji tag per shortcode, and the first pack using a code wins it, so
-        // a later pack's emoji under a taken code would post the other image: leave it out.
-        val imageOf = shortcodes.associate { it.code to it.link }
+    return remember(catalog, favorites, favoritesLabel, groupLabels) {
         buildList {
             if (favorites.isNotEmpty()) {
                 val items =
@@ -495,6 +493,21 @@ private fun rememberSections(
             catalog.groups.forEachIndexed { index, group ->
                 add(PaletteSection("group:${group.name}", groupLabels[index], SectionIcon.Glyph(GroupStyles[group.name]?.icon ?: group.emojis.first().emoji), group.emojis.map { PaletteItem.Palette(it) }))
             }
+        }
+    }
+}
+
+@Composable
+private fun rememberCustomPackSections(
+    packs: List<EmojiPackGroup>,
+    shortcodes: List<EmojiMedia>,
+    everyPackEmoji: Boolean,
+): List<PaletteSection> =
+    remember(packs, shortcodes, everyPackEmoji) {
+        // A note carries one emoji tag per shortcode, and the first pack using a code wins it, so
+        // a later pack's emoji under a taken code would post the other image: leave it out.
+        val imageOf = shortcodes.associate { it.code to it.link }
+        buildList {
             packs.forEach { pack ->
                 val postable = if (everyPackEmoji) pack.emojis.distinctBy { it.link } else pack.emojis.filter { imageOf[it.code] == it.link }
                 if (postable.isEmpty()) return@forEach
@@ -503,23 +516,82 @@ private fun rememberSections(
             }
         }
     }
-}
 
 @Composable
 private fun SectionedPalette(
-    sections: List<PaletteSection>,
+    unicodeSections: List<PaletteSection>,
+    customPackSections: List<PaletteSection>,
     tone: SkinTone,
     choosing: EmojiChoices?,
     gridModifier: Modifier,
     onPick: (PaletteItem) -> Unit,
 ) {
+    var selectedPackKey by remember { mutableStateOf(DEFAULT_PACK_KEY) }
+    val activePack = customPackSections.firstOrNull { it.key == selectedPackKey }
+    val selectedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+
+    // Tier 1: Telegram-style pack selector (Default Unicode + custom emoji packs), shown once custom packs exist.
+    if (customPackSections.isNotEmpty()) {
+        val packScroll = rememberScrollState()
+        val defaultLabel = stringRes(Res.string.emoji_skin_tone_default)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(packScroll)) {
+            HoverTooltip(defaultLabel) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .size(SectionIconSize)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (activePack == null) selectedColor else Color.Transparent)
+                            .clickable { selectedPackKey = DEFAULT_PACK_KEY },
+                ) {
+                    Text("😀", style = TabEmojiStyle)
+                }
+            }
+            customPackSections.forEach { pack ->
+                HoverTooltip(pack.label) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(SectionIconSize)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (activePack?.key == pack.key) selectedColor else Color.Transparent)
+                                .clickable { selectedPackKey = pack.key },
+                    ) {
+                        SectionIconContent(pack)
+                    }
+                }
+            }
+        }
+    }
+
+    if (activePack != null) {
+        key(activePack.key) {
+            EmojiGrid(rememberLazyGridState(), gridModifier) {
+                item(key = "header:" + activePack.key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
+                    Text(
+                        text = activePack.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                }
+                paletteItems(activePack.key, activePack.items, tone, choosing, onPick)
+            }
+        }
+        return
+    }
+
+    // Tier 2: Individual category strip for the default Unicode pack only.
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     // Each section is laid out as its header followed by its items.
     val headerIndices =
-        remember(sections) {
+        remember(unicodeSections) {
             var next = 0
-            sections.map { section -> next.also { next += 1 + section.items.size } }
+            unicodeSections.map { section -> next.also { next += 1 + section.items.size } }
         }
     // A short last section can never reach the top of the grid, so the section a tap jumped to
     // stays current until the grid moves away from where that jump left it.
@@ -534,7 +606,7 @@ private fun SectionedPalette(
 
     // A lazy grid keeps its place by key, so favorites that load after the picker opened would sit
     // above the first visible row. Still parked on the old first section means nobody scrolled: go up.
-    val firstKey = sections.firstOrNull()?.key
+    val firstKey = unicodeSections.firstOrNull()?.key
     LaunchedEffect(firstKey) {
         withFrameNanos { }
         if (headerIndices.size > 1 && gridState.firstVisibleItemIndex == headerIndices[1] && gridState.firstVisibleItemScrollOffset == 0) {
@@ -542,7 +614,7 @@ private fun SectionedPalette(
         }
     }
 
-    // The strip scrolls once packs push it past the picker's width; keep the current section in view.
+    // Keep the current category visible if the strip overflows a narrow window.
     val stripScroll = rememberScrollState()
     val iconPx = with(LocalDensity.current) { SectionIconSize.roundToPx() }
     LaunchedEffect(currentSection, stripScroll.maxValue) {
@@ -550,8 +622,8 @@ private fun SectionedPalette(
         stripScroll.animateScrollTo(centered.coerceIn(0, stripScroll.maxValue))
     }
 
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(stripScroll)) {
-        sections.forEachIndexed { index, section ->
+    Row(Modifier.fillMaxWidth().padding(top = if (customPackSections.isNotEmpty()) 4.dp else 8.dp).horizontalScroll(stripScroll)) {
+        unicodeSections.forEachIndexed { index, section ->
             HoverTooltip(section.label) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -559,7 +631,7 @@ private fun SectionedPalette(
                         Modifier
                             .size(SectionIconSize)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (index == currentSection) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .background(if (index == currentSection) selectedColor else Color.Transparent)
                             .clickable {
                                 scope.launch {
                                     gridState.scrollToItem(headerIndices[index])
@@ -576,7 +648,7 @@ private fun SectionedPalette(
     }
 
     EmojiGrid(gridState, gridModifier) {
-        sections.forEach { section ->
+        unicodeSections.forEach { section ->
             item(key = "header:" + section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 Text(
                     text = section.label,

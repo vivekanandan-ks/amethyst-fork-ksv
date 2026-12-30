@@ -179,7 +179,7 @@ fun Modifier.modernPrimaryFabSurface(): Modifier =
 @Composable
 fun TabIndicatorScope.ModernTabPillIndicator(
     selectedTabIndex: Int,
-    color: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+    color: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
 ) {
     Box(
         modifier =

@@ -91,6 +91,8 @@ fun NotificationEveryoneTab(
     Tab(
         modifier = if (floating) Modifier.clip(FloatingTopPillShape) else Modifier,
         selected = selected,
+        selectedContentColor = MaterialTheme.colorScheme.primary,
+        unselectedContentColor = MaterialTheme.colorScheme.onBackground,
         onClick = { if (selected) menuOpen = true else onSelect() },
         text = {
             Box {

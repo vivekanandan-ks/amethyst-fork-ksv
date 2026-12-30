@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.vitorpamplona.amethyst.commons.model.ImmutableListOfLists
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.CustomEmojiTarget
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.LocalCustomEmojiClick
 import com.vitorpamplona.amethyst.commons.ui.components.HoldRemoteMedia
 import com.vitorpamplona.quartz.nip30CustomEmoji.CustomEmoji
 import kotlinx.collections.immutable.ImmutableList
@@ -90,6 +92,7 @@ fun InLineIconRenderer(
     overflow: TextOverflow = TextOverflow.Clip,
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
+    clickableEmoji: Boolean = false,
 ) {
     val placeholderSize = remember(fontSize) { emojiPlaceholderSize(fontSize) }
 
@@ -97,8 +100,8 @@ fun InLineIconRenderer(
     // fresh unstable Map (plus a Placeholder and lambda per emoji) on every
     // recomposition of every name/note with a custom emoji.
     val inlineContent =
-        remember(wordsInOrder, placeholderSize) {
-            wordsInOrder.buildInlineContent(placeholderSize, imagePadding = 0.dp)
+        remember(wordsInOrder, placeholderSize, clickableEmoji) {
+            wordsInOrder.buildInlineContent(placeholderSize, imagePadding = 0.dp, clickable = clickableEmoji)
         }
 
     val annotatedText =
@@ -138,6 +141,7 @@ private fun emojiPlaceholderSize(fontSize: TextUnit): TextUnit = if (fontSize ==
 private fun ImmutableList<CustomEmoji.Renderable>.buildInlineContent(
     placeholderSize: TextUnit,
     imagePadding: Dp,
+    clickable: Boolean = true,
 ): Map<String, InlineTextContent> =
     mapIndexedNotNull { idx, value ->
         if (value is CustomEmoji.ImageUrlType) {
@@ -149,7 +153,7 @@ private fun ImmutableList<CustomEmoji.Renderable>.buildInlineContent(
                         placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
                     ),
                 ) {
-                    InlineEmojiImage(value.url, Modifier.fillMaxSize().padding(imagePadding))
+                    InlineEmojiImage(value.url, Modifier.fillMaxSize().padding(imagePadding), clickable = clickable)
                 }
         } else {
             null
@@ -164,18 +168,20 @@ private fun ImmutableList<CustomEmoji.Renderable>.buildInlineContent(
 private fun InlineEmojiImage(
     url: String,
     modifier: Modifier,
+    clickable: Boolean = true,
 ) = HoldRemoteMedia(
     key = url,
     placeholder = { onLoad -> EmojiTile(modifier.clickable(onClick = onLoad)) },
 ) {
     var failed by remember(url) { mutableStateOf(false) }
+    val onEmojiClick = if (clickable) LocalCustomEmojiClick.current else null
     if (failed) {
         EmojiTile(modifier)
     } else {
         AsyncImage(
             model = url,
             contentDescription = null,
-            modifier = modifier,
+            modifier = modifier.then(if (onEmojiClick != null) Modifier.clickable { onEmojiClick(CustomEmojiTarget(url)) } else Modifier),
             onError = { failed = true },
         )
     }
@@ -349,7 +355,7 @@ private fun EmojiText(
                 ).toSpanStyle()
         }
 
-    InLineIconRenderer(words, style, fontSize, maxLines, overflow, modifier, textAlign)
+    InLineIconRenderer(words, style, fontSize, maxLines, overflow, modifier, textAlign, clickableEmoji = true)
 }
 
 /** A clickable [clickablePart] with its custom emojis resolved from [tags]. */
@@ -405,7 +411,7 @@ fun ClickableInLineIconRenderer(
     // placeholders, lambdas and string every time.
     val inlineContent =
         remember(wordsInOrder, placeholderSize) {
-            wordsInOrder.buildInlineContent(placeholderSize, imagePadding = 1.dp)
+            wordsInOrder.buildInlineContent(placeholderSize, imagePadding = 1.dp, clickable = false)
         }
 
     val annotatedText =

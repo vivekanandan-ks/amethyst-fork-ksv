@@ -91,6 +91,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Alignment.Companion.BottomCenter
 import androidx.compose.ui.Alignment.Companion.Center
 import androidx.compose.ui.Alignment.Companion.CenterStart
 import androidx.compose.ui.Alignment.Companion.CenterVertically
@@ -133,6 +134,8 @@ import com.vitorpamplona.amethyst.commons.model.payments.PaymentTargetTypes
 import com.vitorpamplona.amethyst.commons.model.zap.CashuRailStatus
 import com.vitorpamplona.amethyst.commons.model.zap.RailCapability
 import com.vitorpamplona.amethyst.commons.model.zap.RailCapabilityResolver
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.CustomEmojiPackLookupHost
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.CustomEmojiTarget
 import com.vitorpamplona.amethyst.commons.relayClient.event.EventFinderNoteScope
 import com.vitorpamplona.amethyst.commons.relayClient.event.observeNoteEvent
 import com.vitorpamplona.amethyst.commons.relayClient.event.observeNoteReactionCount
@@ -2093,6 +2096,7 @@ private fun ExpandedReactionPickerDialog(
                     onPickUnicode = onPick,
                     onPickCustom = { media -> onPick(":${media.code}:${media.link}") },
                     modifier = Modifier.fillMaxWidth().weight(1f),
+                    showFavorites = false,
                     fillHeight = true,
                 )
             }
@@ -2401,6 +2405,7 @@ private fun PostReactionChipPill(
                             .width(MiniAvatarSize + MiniAvatarOverlap * (avatarUsers.size - 1))
                             .height(MiniAvatarSize),
                 ) {
+                    // Draw avatars first, then WoT badges on top so the second overlapping avatar never hides the first badge.
                     avatarUsers.forEachIndexed { idx, user ->
                         Box(
                             modifier =
@@ -2408,13 +2413,22 @@ private fun PostReactionChipPill(
                                     .offset(x = MiniAvatarOverlap * idx)
                                     .size(MiniAvatarSize),
                         ) {
-                            // BaseUserPicture draws the rounded avatar plus its WoT ScoreTag badge.
-                            BaseUserPicture(
-                                baseUser = user,
+                            ObserveAndDrawInnerUserPicture(
+                                user = user,
                                 size = MiniAvatarSize,
                                 accountViewModel = accountViewModel,
                                 innerModifier = Modifier.border(1.5.dp, scheme.background, CircleShape),
                             )
+                        }
+                    }
+                    avatarUsers.forEachIndexed { idx, user ->
+                        Box(
+                            modifier =
+                                Modifier
+                                    .offset(x = MiniAvatarOverlap * idx)
+                                    .size(MiniAvatarSize),
+                        ) {
+                            ObserveAndRenderUserCards(user, MiniAvatarSize, Modifier.align(BottomCenter), accountViewModel)
                         }
                     }
                 }
@@ -2431,6 +2445,13 @@ private fun PostReactionChipPill(
     }
 }
 
+private fun String.customEmojiTargetOrNull(): CustomEmojiTarget? {
+    val url = customEmojiUrlOrNull() ?: return null
+    val secondColon = indexOf(':', 1)
+    val code = substring(1, secondColon).ifBlank { null }
+    return CustomEmojiTarget(url = url, code = code)
+}
+
 @Composable
 private fun ReactionReactorsDialog(
     reactionType: String,
@@ -2439,13 +2460,28 @@ private fun ReactionReactorsDialog(
     nav: INav,
     onDismiss: () -> Unit,
 ) {
+    val customTarget = remember(reactionType) { reactionType.customEmojiTargetOrNull() }
+    var inspectPack by remember(reactionType) { mutableStateOf(false) }
+
     NoteEventUsersDialog(
         notes = reactors,
         accountViewModel = accountViewModel,
         nav = nav,
         onDismiss = onDismiss,
         header = { count ->
-            ChipReactionGlyph(reactionType.ifEmpty { "+" })
+            Box(
+                modifier =
+                    if (customTarget != null) {
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { inspectPack = true }
+                            .padding(4.dp)
+                    } else {
+                        Modifier
+                    },
+            ) {
+                ChipReactionGlyph(reactionType.ifEmpty { "+" })
+            }
             Text(
                 text = showCount(count),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -2454,6 +2490,15 @@ private fun ReactionReactorsDialog(
             )
         },
     )
+
+    if (inspectPack && customTarget != null) {
+        CustomEmojiPackLookupHost(
+            target = customTarget,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            onDismiss = { inspectPack = false },
+        )
+    }
 }
 
 @Composable

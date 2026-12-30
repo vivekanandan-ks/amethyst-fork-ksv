@@ -36,7 +36,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -57,6 +59,9 @@ import com.vitorpamplona.amethyst.commons.model.navigation.Route
 import com.vitorpamplona.amethyst.commons.model.navigation.arrangement
 import com.vitorpamplona.amethyst.commons.model.navigation.isSameRoute
 import com.vitorpamplona.amethyst.commons.model.navigation.lockScope
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.CustomEmojiPackLookupHost
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.CustomEmojiTarget
+import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.LocalCustomEmojiClick
 import com.vitorpamplona.amethyst.commons.privacylock.LocalPrivacyLockState
 import com.vitorpamplona.amethyst.commons.privacylock.LockScope
 import com.vitorpamplona.amethyst.commons.relayClient.authCommand.compose.RelayAuthPromptHost
@@ -387,6 +392,8 @@ private fun AppNavigation(
     dock.windowOrigin = root::mainWindowScreenOrigin
     // The deck of older builds becomes columns of this dock, once.
     MoveDeckIntoDock(accountViewModel, dockPrefs)
+    var clickedCustomEmoji by remember { mutableStateOf<CustomEmojiTarget?>(null) }
+    val onCustomEmojiClick = remember { { target: CustomEmojiTarget -> clickedCustomEmoji = target } }
 
     CompositionLocalProvider(
         LocalScreenLayout provides screenLayout,
@@ -394,6 +401,7 @@ private fun AppNavigation(
         LocalNavDestinations provides destinations,
         LocalAppNav provides nav,
         LocalTabReselectCoordinator provides tabReselectCoordinator,
+        LocalCustomEmojiClick provides onCustomEmojiClick,
         // The finders shared composables reach for through the no-arg observeUser* /
         // EventFinderFilterAssemblerSubscription(note) overloads; they error() when unprovided.
         LocalUserFinder provides accountViewModel.dataSources().userFinder,
@@ -480,6 +488,14 @@ private fun AppNavigation(
             DisplayBroadcastProgress(accountViewModel, nav)
         }
         DisplayBlossomSyncProgress()
+        clickedCustomEmoji?.let { target ->
+            CustomEmojiPackLookupHost(
+                target = target,
+                accountViewModel = accountViewModel,
+                nav = nav,
+                onDismiss = { clickedCustomEmoji = null },
+            )
+        }
     }
 }
 

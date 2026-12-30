@@ -157,7 +157,7 @@ fun MessagesTabHeader(
                         modifier = if (display.modernFloatingBars) Modifier.clip(FloatingTopPillShape) else Modifier,
                         selected = pagerState.currentPage == index,
                         text = { Text(text = stringRes(tab.resource)) },
-                        selectedContentColor = MaterialTheme.colorScheme.onBackground,
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
                         unselectedContentColor = MaterialTheme.colorScheme.placeholderText,
                         onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
                     )
