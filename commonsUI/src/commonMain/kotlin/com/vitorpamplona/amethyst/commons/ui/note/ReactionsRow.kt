@@ -1986,6 +1986,10 @@ fun ReactionChoicePopup(
         remember(baseNote, reactionsState) {
             (reactionsState?.note ?: baseNote).allReactionsByAuthor(accountViewModel.userProfile()).toImmutableSet()
         }
+    val orderedReactions =
+        remember(reactions, toRemove) {
+            (toRemove.filter { it.isNotBlank() } + reactions.filterNot { it in toRemove }).toImmutableList()
+        }
 
     var expandedPicker by remember(baseNote.idHex) { mutableStateOf(false) }
     val sendReaction: (String) -> Unit = { reactionType ->
@@ -1998,7 +2002,7 @@ fun ReactionChoicePopup(
 
     if (expandedPicker) {
         ExpandedReactionPickerDialog(
-            listOfReactions = reactions,
+            listOfReactions = orderedReactions,
             toRemove = toRemove,
             accountViewModel = accountViewModel,
             onPick = sendReaction,
@@ -2035,7 +2039,7 @@ fun ReactionChoicePopup(
                 extraOffset = IntOffset(0, iconSizePx),
             ) {
                 ReactionChoicePopupContent(
-                    reactions,
+                    orderedReactions,
                     toRemove = toRemove,
                     onClick = sendReaction,
                     onChangeAmount = onChangeAmount,
@@ -2059,7 +2063,7 @@ fun ReactionChoicePopup(
             exit = popupAnimationExit,
         ) {
             ReactionChoicePopupContent(
-                reactions,
+                orderedReactions,
                 toRemove = toRemove,
                 onClick = sendReaction,
                 onChangeAmount = onChangeAmount,

@@ -20,8 +20,10 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.richtext
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -164,6 +166,7 @@ private fun ImmutableList<CustomEmoji.Renderable>.buildInlineContent(
  * An emoji's image; one that fails to load leaves a faint tile in its place, so the sentence does
  * not read as if a word were missing. The same tile stands for one that is held back, until tapped.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun InlineEmojiImage(
     url: String,
@@ -181,7 +184,15 @@ private fun InlineEmojiImage(
         AsyncImage(
             model = url,
             contentDescription = null,
-            modifier = modifier.then(if (onEmojiClick != null) Modifier.clickable { onEmojiClick(CustomEmojiTarget(url)) } else Modifier),
+            modifier =
+                modifier.then(
+                    if (onEmojiClick != null) {
+                        val open = { onEmojiClick(CustomEmojiTarget(url)) }
+                        Modifier.combinedClickable(onClick = open, onLongClick = open)
+                    } else {
+                        Modifier
+                    },
+                ),
             onError = { failed = true },
         )
     }

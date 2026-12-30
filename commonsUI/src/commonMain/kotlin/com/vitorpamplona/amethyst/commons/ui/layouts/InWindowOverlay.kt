@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
@@ -183,6 +184,7 @@ fun InWindowGlassDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = FloatingTabPillShape,
+    dismissOnClickOutside: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -196,7 +198,7 @@ fun InWindowGlassDialog(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismiss,
+                            onClick = { if (dismissOnClickOutside) onDismiss() },
                         ).imePadding(),
                 contentAlignment = Alignment.Center,
             ) {
@@ -228,7 +230,10 @@ fun InWindowGlassDialog(
     }
 
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = dismissOnClickOutside),
+    ) {
         Surface(
             modifier = modifier,
             shape = shape,

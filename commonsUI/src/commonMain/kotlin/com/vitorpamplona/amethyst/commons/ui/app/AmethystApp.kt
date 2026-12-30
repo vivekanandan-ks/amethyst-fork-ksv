@@ -437,7 +437,7 @@ private fun AppNavigation(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .let { if (appHazeState != null) it.hazeSource(state = appHazeState, inputSharing = HazeInputSharing.Always) else it },
+                    .let { if (appHazeState != null) it.hazeSource(state = appHazeState, inputSharing = HazeInputSharing.Auto) else it },
             ) {
                 AppShellLayout(
                     accountViewModel = accountViewModel,

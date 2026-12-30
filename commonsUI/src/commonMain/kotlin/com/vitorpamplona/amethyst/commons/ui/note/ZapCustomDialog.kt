@@ -44,7 +44,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,8 +63,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.model.Account
@@ -105,6 +102,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.multiline.UserBasedErrorMessage
 import com.vitorpamplona.amethyst.commons.ui.insets.imePaddingSafe
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.navigation.host.composersOpenAsDialogs
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.TopBarWithBackButton
@@ -220,167 +218,153 @@ fun ZapCustomDialog(
     // The App Store build may not offer the wallet whose funds the app holds (AppPlatform.offersInAppWallets).
     val showOnchainWallet = showOnchainWalletSetting && LocalAppPlatform.current.offersInAppWallets
 
-    Dialog(
-        onDismissRequest = { onClose() },
-        properties =
-            DialogProperties(
-                dismissOnClickOutside = false,
-                usePlatformDefaultWidth = false,
-            ),
+    InWindowGlassDialog(
+        onDismiss = { onClose() },
+        dismissOnClickOutside = false,
+        shape = RoundedCornerShape(28.dp),
+        modifier = if (composersOpenAsDialogs()) Modifier.widthIn(max = 480.dp) else Modifier,
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            // The fields' fill is surfaceContainerHigh, so the dialog sits a step below it.
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            // Capped where composers open as dialogs (a wide window with a mouse), which it would
-            // otherwise cross edge to edge; phones and touch tablets keep the full width they had.
+        Column(
             modifier =
                 Modifier
-                    .padding(horizontal = 16.dp)
-                    .then(if (composersOpenAsDialogs()) Modifier.widthIn(max = 480.dp) else Modifier),
+                    .imePaddingSafe()
+                    .keyboardVerticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(FormFieldSpacing),
         ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringRes(id = Res.string.send_zap),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                CloseButton(
+                    onPress = {
+                        postViewModel.cancel()
+                        onClose()
+                    },
+                )
+            }
+
             Column(
-                modifier =
-                    Modifier
-                        .imePaddingSafe()
-                        .keyboardVerticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+                modifier = Modifier.padding(end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(FormFieldSpacing),
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringRes(id = Res.string.send_zap),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+                // Amount: the bolt and the sats suffix say what it is; the presets fill it in.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ZapSatsField(
+                        value = postViewModel.customAmount,
+                        onValueChange = { postViewModel.customAmount = it },
+                        description = stringRes(id = Res.string.amount_in_sats),
+                        textStyle = MaterialTheme.typography.titleLarge,
                     )
-                    CloseButton(
-                        onPress = {
-                            postViewModel.cancel()
-                            onClose()
-                        },
-                    )
-                }
 
-                Column(
-                    modifier = Modifier.padding(end = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(FormFieldSpacing),
-                ) {
-                    // Amount: the bolt and the sats suffix say what it is; the presets fill it in.
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ZapSatsField(
-                            value = postViewModel.customAmount,
-                            onValueChange = { postViewModel.customAmount = it },
-                            description = stringRes(id = Res.string.amount_in_sats),
-                            textStyle = MaterialTheme.typography.titleLarge,
-                        )
-
-                        if (presetAmounts.isNotEmpty()) {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                presetAmounts.forEach { amount ->
-                                    SuggestionChip(
-                                        onClick = {
-                                            postViewModel.customAmount = TextFieldValue(amount.toString())
-                                        },
-                                        label = { Text("⚡ ${showAmount(BigDecimal(amount))}") },
-                                        shape = ButtonBorder,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Zap type: the chips pick it, the helper says who sees what.
-                    LabeledField(
-                        label = Res.string.zap_type,
-                        helper = zapTypes.firstOrNull { it.first == selectedZapType }?.third,
-                    ) {
+                    if (presetAmounts.isNotEmpty()) {
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            zapTypes.forEach { (type, label, _) ->
-                                FilterChip(
-                                    selected = selectedZapType == type,
-                                    onClick = { selectedZapType = type },
-                                    label = { Text(label) },
+                            presetAmounts.forEach { amount ->
+                                SuggestionChip(
+                                    onClick = {
+                                        postViewModel.customAmount = TextFieldValue(amount.toString())
+                                    },
+                                    label = { Text("⚡ ${showAmount(BigDecimal(amount))}") },
                                     shape = ButtonBorder,
-                                    colors =
-                                        FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                        ),
                                 )
                             }
                         }
                     }
+                }
 
-                    // Message: the label says who can read it.
-                    LabeledField(
-                        label =
-                            when (selectedZapType) {
-                                ZapReceiptEvent.ZapType.PUBLIC, ZapReceiptEvent.ZapType.ANONYMOUS -> Res.string.custom_zaps_add_a_message
-                                ZapReceiptEvent.ZapType.PRIVATE -> Res.string.custom_zaps_add_a_message_private
-                                ZapReceiptEvent.ZapType.NONZAP -> Res.string.custom_zaps_add_a_message_nonzap
-                            },
+                // Zap type: the chips pick it, the helper says who sees what.
+                LabeledField(
+                    label = Res.string.zap_type,
+                    helper = zapTypes.firstOrNull { it.first == selectedZapType }?.third,
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FormProseField(
-                            value = postViewModel.customMessage,
-                            onValueChange = { postViewModel.customMessage = it },
-                            placeholder = stringRes(id = Res.string.custom_zaps_add_a_message_example),
-                            minLines = 1,
-                            maxLines = 1,
-                            keyboardOptions =
-                                KeyboardOptions.Default.copy(
-                                    capitalization = KeyboardCapitalization.Sentences,
-                                    keyboardType = KeyboardType.Text,
-                                ),
+                        zapTypes.forEach { (type, label, _) ->
+                            FilterChip(
+                                selected = selectedZapType == type,
+                                onClick = { selectedZapType = type },
+                                label = { Text(label) },
+                                shape = ButtonBorder,
+                                colors =
+                                    FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                            )
+                        }
+                    }
+                }
+
+                // Message: the label says who can read it.
+                LabeledField(
+                    label =
+                        when (selectedZapType) {
+                            ZapReceiptEvent.ZapType.PUBLIC, ZapReceiptEvent.ZapType.ANONYMOUS -> Res.string.custom_zaps_add_a_message
+                            ZapReceiptEvent.ZapType.PRIVATE -> Res.string.custom_zaps_add_a_message_private
+                            ZapReceiptEvent.ZapType.NONZAP -> Res.string.custom_zaps_add_a_message_nonzap
+                        },
+                ) {
+                    FormProseField(
+                        value = postViewModel.customMessage,
+                        onValueChange = { postViewModel.customMessage = it },
+                        placeholder = stringRes(id = Res.string.custom_zaps_add_a_message_example),
+                        minLines = 1,
+                        maxLines = 1,
+                        keyboardOptions =
+                            KeyboardOptions.Default.copy(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                keyboardType = KeyboardType.Text,
+                            ),
+                    )
+                }
+
+                Column {
+                    // Full-width send button
+                    ZapButton(
+                        isActive = postViewModel.canSend() && !baseNote.isDraft(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        onZapStarts()
+                        accountViewModel.zap(
+                            baseNote,
+                            postViewModel.value()!! * 1000L,
+                            null,
+                            postViewModel.customMessage.text,
+                            onError = onError,
+                            onProgress = onProgress,
+                            onPayViaIntent = onPayViaIntent,
+                            zapType = selectedZapType,
                         )
+                        onClose()
                     }
 
-                    Column {
-                        // Full-width send button
-                        ZapButton(
-                            isActive = postViewModel.canSend() && !baseNote.isDraft(),
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                    // Hand off to the on-chain dialog with the entered amount +
+                    // message prefilled. Disabled while the amount is empty so the
+                    // user can't open a sheet that immediately gates on its own
+                    // empty field. Hidden entirely when the on-chain wallet is off.
+                    // An on-chain zap publishes a kind 8333 that e-tags the note: never for a private one.
+                    if (showOnchainWallet && !isPrivateTarget) {
+                        TextButton(
+                            onClick = { sendOnchain = true },
+                            enabled = postViewModel.canSend() && !baseNote.isDraft(),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
                         ) {
-                            onZapStarts()
-                            accountViewModel.zap(
-                                baseNote,
-                                postViewModel.value()!! * 1000L,
-                                null,
-                                postViewModel.customMessage.text,
-                                onError = onError,
-                                onProgress = onProgress,
-                                onPayViaIntent = onPayViaIntent,
-                                zapType = selectedZapType,
-                            )
-                            onClose()
-                        }
-
-                        // Hand off to the on-chain dialog with the entered amount +
-                        // message prefilled. Disabled while the amount is empty so the
-                        // user can't open a sheet that immediately gates on its own
-                        // empty field. Hidden entirely when the on-chain wallet is off.
-                        // An on-chain zap publishes a kind 8333 that e-tags the note: never for a private one.
-                        if (showOnchainWallet && !isPrivateTarget) {
-                            TextButton(
-                                onClick = { sendOnchain = true },
-                                enabled = postViewModel.canSend() && !baseNote.isDraft(),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                            ) {
-                                Text(text = stringRes(id = Res.string.send_onchain_instead))
-                            }
+                            Text(text = stringRes(id = Res.string.send_onchain_instead))
                         }
                     }
                 }

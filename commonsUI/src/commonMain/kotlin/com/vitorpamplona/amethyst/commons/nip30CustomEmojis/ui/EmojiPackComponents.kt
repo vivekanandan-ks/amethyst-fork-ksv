@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -167,8 +168,8 @@ private suspend fun findEmojiPackMatch(
     }
 
 /**
- * Looks up the kind 30030 pack containing [target] in the user's packs or [LocalCache]. Opens
- * [EmojiPackSheet] (with Add/Remove pack and full grid) when found, else [EmojiPreviewDialog].
+ * Looks up the kind 30030 pack containing [target] in the user's packs or [LocalCache], and opens
+ * a single [EmojiPreviewDialog] with pack info (if found), copy, and owned-pack toggles.
  */
 @Composable
 fun CustomEmojiPackLookupHost(
@@ -182,26 +183,18 @@ fun CustomEmojiPackLookupHost(
     }
     val resolved = result ?: return
     val packNote = resolved.first
-    if (packNote != null) {
-        EmojiPackSheet(
-            packNote = packNote,
-            accountViewModel = accountViewModel,
-            onDismiss = onDismiss,
-        )
-    } else {
-        val code =
-            resolved.second ?: target.code ?: target.url
-                .substringAfterLast('/')
-                .substringBefore('.')
-                .ifBlank { "emoji" }
-        EmojiPreviewDialog(
-            emoji = EmojiUrlTag(code, target.url),
-            packNote = null,
-            accountViewModel = accountViewModel,
-            nav = nav,
-            onDismiss = onDismiss,
-        )
-    }
+    val code =
+        resolved.second ?: target.code ?: target.url
+            .substringAfterLast('/')
+            .substringBefore('.')
+            .ifBlank { "emoji" }
+    EmojiPreviewDialog(
+        emoji = EmojiUrlTag(code, target.url),
+        packNote = packNote,
+        accountViewModel = accountViewModel,
+        nav = nav,
+        onDismiss = onDismiss,
+    )
 }
 
 /**
@@ -401,7 +394,30 @@ private fun AddEmojiToOwnedPackSection(
             ) {
                 ownedPacks.forEach { pack ->
                     val title = listTitle(pack.titleOrName(), pack.dTag(), Res.string.kind_emoji_packs)
-                    val alreadyHas = remember(pack, emoji.url) { pack.publicEmojis().any { it.url == emoji.url } }
+                    val matchedEmoji = remember(pack, emoji.url) { pack.publicEmojis().firstOrNull { it.url == emoji.url } }
+                    val alreadyHas = matchedEmoji != null
+                    val togglePack: () -> Unit = {
+                        if (!busy) {
+                            busy = true
+                            scope.launch {
+                                if (alreadyHas) {
+                                    val code = matchedEmoji.code
+                                    withContext(Dispatchers.IO) {
+                                        account.removeEmojiFromOwnedPack(pack.dTag(), code, isPrivate = false)
+                                    }
+                                } else {
+                                    val selected =
+                                        withContext(Dispatchers.IO) {
+                                            account.addEmojiToOwnedPack(pack.dTag(), emoji, isPrivate = false)
+                                        }
+                                    if (!selected) {
+                                        accountViewModel.notices.notify(EmojiListNotice.NotLoaded)
+                                    }
+                                }
+                                busy = false
+                            }
+                        }
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -409,21 +425,8 @@ private fun AddEmojiToOwnedPackSection(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = !alreadyHas && !busy) {
-                                    busy = true
-                                    scope.launch {
-                                        val selected =
-                                            withContext(Dispatchers.IO) {
-                                                account.addEmojiToOwnedPack(pack.dTag(), emoji, isPrivate = false)
-                                            }
-                                        busy = false
-                                        if (selected) {
-                                            onAdded()
-                                        } else {
-                                            accountViewModel.notices.notify(EmojiListNotice.NotLoaded)
-                                        }
-                                    }
-                                }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                .clickable(enabled = !busy, onClick = togglePack)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = title,
@@ -432,11 +435,10 @@ private fun AddEmojiToOwnedPackSection(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(
-                            symbol = if (alreadyHas) MaterialSymbols.Check else MaterialSymbols.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (alreadyHas) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        Checkbox(
+                            checked = alreadyHas,
+                            onCheckedChange = { togglePack() },
+                            enabled = !busy,
                         )
                     }
                 }
