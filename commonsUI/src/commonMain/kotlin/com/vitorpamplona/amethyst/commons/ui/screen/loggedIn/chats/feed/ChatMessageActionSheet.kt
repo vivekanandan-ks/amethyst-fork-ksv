@@ -34,21 +34,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
@@ -68,10 +72,12 @@ import com.vitorpamplona.amethyst.commons.relayClient.reqCommand.channel.observe
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.buzz_edit_message
 import com.vitorpamplona.amethyst.commons.resources.chat_delivery_details_title
+import com.vitorpamplona.amethyst.commons.resources.copied_note_text_to_clipboard
 import com.vitorpamplona.amethyst.commons.resources.edit_draft
 import com.vitorpamplona.amethyst.commons.resources.edit_message
 import com.vitorpamplona.amethyst.commons.resources.more_options
 import com.vitorpamplona.amethyst.commons.resources.quick_action_delete_dialog_btn
+import com.vitorpamplona.amethyst.commons.resources.quick_action_quote_text
 import com.vitorpamplona.amethyst.commons.resources.quick_action_request_deletion_alert_title
 import com.vitorpamplona.amethyst.commons.resources.relay_group_pin_message
 import com.vitorpamplona.amethyst.commons.resources.relay_group_unpin_message
@@ -81,9 +87,14 @@ import com.vitorpamplona.amethyst.commons.ui.actions.EditPostView
 import com.vitorpamplona.amethyst.commons.ui.components.ClickableBox
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
+import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
+import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
+import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ChangeReactionIcon
 import com.vitorpamplona.amethyst.commons.ui.note.QuickActionAlertDialog
+import com.vitorpamplona.amethyst.commons.ui.note.QuoteTextSelectionDialog
 import com.vitorpamplona.amethyst.commons.ui.note.RenderReaction
 import com.vitorpamplona.amethyst.commons.ui.note.deletionRequestBody
 import com.vitorpamplona.amethyst.commons.ui.note.elements.AddHashtagLabelDialog
@@ -94,7 +105,6 @@ import com.vitorpamplona.amethyst.commons.ui.note.elements.RemoveForEveryoneConf
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ShareOptionsBottomSheet
 import com.vitorpamplona.amethyst.commons.ui.note.elements.noteActionSections
 import com.vitorpamplona.amethyst.commons.ui.note.elements.observeBookmarksFollowsAndAccount
-import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.QuickZapAmountRow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.concord.ConcordExpiringPinDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.report.ReportNoteDialog
@@ -116,7 +126,20 @@ import com.vitorpamplona.quartz.nipC7Chats.ChatEvent
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Prefills a chat composer with [quotedMarkdown] while setting [note] as the reply target. */
+val LocalChatQuotePrefill = compositionLocalOf<((note: Note, quotedMarkdown: String) -> Unit)?> { null }
+
+internal fun appendChatQuote(
+    field: TextFieldState,
+    quotedMarkdown: String,
+) {
+    val existing = field.text.toString()
+    val separator = if (existing.isEmpty() || existing.endsWith("\n")) "" else "\n"
+    field.setTextAndPlaceCursorAtEnd(existing + separator + quotedMarkdown)
+}
 
 // null amount = open the on-chain dialog with no prefill.
 @Immutable
@@ -149,6 +172,11 @@ fun ChatMessageActionSheet(
     var concordBanConfirming by remember { mutableStateOf(false) }
     var removeForEveryoneConfirming by remember { mutableStateOf(false) }
     var showDeliveryDialog by remember { mutableStateOf(false) }
+    var showQuoteTextDialog by remember { mutableStateOf(false) }
+    val quotePrefill = LocalChatQuotePrefill.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val notice = rememberShortNotice()
 
     val performDelete = { accountViewModel.deleteOwn(note) }
 
@@ -193,6 +221,29 @@ fun ChatMessageActionSheet(
             accountViewModel = accountViewModel,
             nav = nav,
             onDismiss = onDismiss,
+        )
+        return
+    }
+
+    if (showQuoteTextDialog) {
+        val sourceText = remember(note) { note.event?.content.orEmpty() }
+        QuoteTextSelectionDialog(
+            sourceText = sourceText,
+            onQuote = { quotedMarkdown ->
+                if (quotePrefill != null) {
+                    quotePrefill(note, quotedMarkdown)
+                } else {
+                    scope.launch {
+                        clipboard.setText(quotedMarkdown)
+                        notice.show(loadStringRes(Res.string.copied_note_text_to_clipboard))
+                    }
+                    onWantsToReply(note)
+                }
+            },
+            onDismiss = {
+                showQuoteTextDialog = false
+                onDismiss()
+            },
         )
         return
     }
@@ -272,13 +323,10 @@ fun ChatMessageActionSheet(
 
     var showAllActions by remember { mutableStateOf(false) }
 
-    val translucentSheet = LocalDisplaySettings.current.modernTranslucentBlur
-    val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
         sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
-        containerColor = if (translucentSheet) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerLow,
-        contentColor = scheme.onSurface,
+        maxHeightFraction = 0.9f,
     ) {
         // Capped below the window: a desktop window of 900 px laid the expanded sheet out taller
         // than itself, so the last rows (pin) sat under the bottom edge with nothing to scroll.
@@ -298,8 +346,8 @@ fun ChatMessageActionSheet(
                 SectionDivider()
             }
 
-            // Stage one: the primary chat action (reply / edit draft) is always shown.
-            ChatOnlyRow(note, state, onWantsToReply, onWantsToEditDraft, onDismiss)
+            // Stage one: the primary chat action (reply / quote / edit draft) is always shown.
+            ChatOnlyRow(note, state, onWantsToReply, onWantsToEditDraft, onWantsToQuoteText = { showQuoteTextDialog = true }, onDismiss)
 
             // Editing a chat message, gated by where it lives:
             //  - Buzz: kind-9 message in a Buzz-dialect relay group (or a legacy kind-40002 one)
@@ -527,6 +575,7 @@ private fun ChatOnlyRow(
     state: DropDownParams,
     onWantsToReply: (Note) -> Unit,
     onWantsToEditDraft: (Note) -> Unit,
+    onWantsToQuoteText: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (note.isDraft() && !state.isLoggedUser) return
@@ -540,10 +589,16 @@ private fun ChatOnlyRow(
         return
     }
 
+    val hasContent = remember(note) { !note.event?.content.isNullOrBlank() }
     TileRow {
         ActionTile(MaterialSymbols.AutoMirrored.Chat, stringRes(Res.string.reply_description)) {
             onWantsToReply(note)
             onDismiss()
+        }
+        if (hasContent) {
+            ActionTile(MaterialSymbols.FormatQuote, stringRes(Res.string.quick_action_quote_text)) {
+                onWantsToQuoteText()
+            }
         }
     }
 }

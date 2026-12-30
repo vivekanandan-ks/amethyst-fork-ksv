@@ -23,71 +23,47 @@
 package com.vitorpamplona.amethyst.commons.ui.broadcast
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.Absolute.spacedBy
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.defaults.Constants
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -107,11 +83,9 @@ import com.vitorpamplona.amethyst.commons.service.broadcast.BroadcastEvent
 import com.vitorpamplona.amethyst.commons.service.broadcast.BroadcastStatus
 import com.vitorpamplona.amethyst.commons.service.broadcast.RelayResult
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
-import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
-import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
-import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.ThemeComparisonRow
 import com.vitorpamplona.amethyst.commons.ui.theme.allGoodColor
@@ -122,7 +96,6 @@ import com.vitorpamplona.quartz.nip18Reposts.RepostEvent
 import com.vitorpamplona.quartz.utils.TimeUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -131,8 +104,6 @@ private const val MAX_EXPANDED_SECTIONS = 2
 /**
  * Modal bottom sheet showing detailed relay results for multiple broadcasts.
  */
-private val BroadcastSheetGlassShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MultiBroadcastDetailsSheet(
@@ -145,132 +116,9 @@ fun MultiBroadcastDetailsSheet(
             skipPartiallyExpanded = true,
         ),
 ) {
-    if (LocalDisplaySettings.current.modernTranslucentBlur) {
-        // In-window overlay so Haze can blur the real app content behind the sheet (ModalBottomSheet uses a separate window).
-        PlatformBackHandler(onBack = onDismiss)
-        val density = LocalDensity.current
-        val maxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * 0.85f).toDp() }
-        val dismissThresholdPx = with(density) { 120.dp.toPx() }
-        val dismissVelocityPx = with(density) { 900.dp.toPx() }
-        val dragOffsetY = remember { Animatable(0f) }
-        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
-        val scope = rememberCoroutineScope()
-
-        fun settle(velocityY: Float) {
-            val targetHeight = if (sheetHeightPx > 0f) sheetHeightPx else dismissThresholdPx * 3f
-            val shouldDismiss = dragOffsetY.value > minOf(dismissThresholdPx, targetHeight * 0.25f) || velocityY > dismissVelocityPx
-            scope.launch {
-                if (shouldDismiss) {
-                    dragOffsetY.animateTo(targetHeight, tween(durationMillis = 180))
-                    onDismiss()
-                } else {
-                    dragOffsetY.animateTo(0f, spring())
-                }
-            }
-        }
-
-        val draggableState =
-            rememberDraggableState { delta ->
-                scope.launch { dragOffsetY.snapTo((dragOffsetY.value + delta).coerceAtLeast(0f)) }
-            }
-        val nestedScroll =
-            remember(dismissThresholdPx, dismissVelocityPx) {
-                object : NestedScrollConnection {
-                    override fun onPreScroll(
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y < 0f && dragOffsetY.value > 0f) {
-                            val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
-                            val consumedY = next - dragOffsetY.value
-                            scope.launch { dragOffsetY.snapTo(next) }
-                            return Offset(0f, consumedY)
-                        }
-                        return Offset.Zero
-                    }
-
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource,
-                    ): Offset {
-                        if (available.y > 0f) {
-                            val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
-                            scope.launch { dragOffsetY.snapTo(next) }
-                            return Offset(0f, available.y)
-                        }
-                        return Offset.Zero
-                    }
-
-                    override suspend fun onPreFling(available: Velocity): Velocity {
-                        if (dragOffsetY.value > 0f) {
-                            settle(available.y)
-                            return available
-                        }
-                        return Velocity.Zero
-                    }
-                }
-            }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .drawBehind {
-                            val progress = if (sheetHeightPx > 0f) (dragOffsetY.value / sheetHeightPx).coerceIn(0f, 1f) else 0f
-                            drawRect(Color.Black.copy(alpha = 0.32f * (1f - progress)))
-                        }.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismiss,
-                        ),
-            )
-            Surface(
-                shape = BroadcastSheetGlassShape,
-                color = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .heightIn(max = maxHeight)
-                        .onSizeChanged { sheetHeightPx = it.height.toFloat() }
-                        .graphicsLayer { translationY = dragOffsetY.value }
-                        .nestedScroll(nestedScroll)
-                        .draggable(
-                            state = draggableState,
-                            orientation = Orientation.Vertical,
-                            onDragStopped = { velocity -> settle(velocity) },
-                        ).modernChromeSurface(shape = BroadcastSheetGlassShape, keepShape = true)
-                        .navigationBarsPadding(),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .padding(top = 12.dp, bottom = 8.dp)
-                                .size(width = 36.dp, height = 4.dp)
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(50)),
-                    )
-                    MultiBroadcastDetailsSheetContent(
-                        broadcasts = broadcasts,
-                        onDismiss = onDismiss,
-                        onRetryRelay = onRetryRelay,
-                        onRetryAllFailed = onRetryAllFailed,
-                    )
-                }
-            }
-        }
-        return
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         MultiBroadcastDetailsSheetContent(
             broadcasts = broadcasts,

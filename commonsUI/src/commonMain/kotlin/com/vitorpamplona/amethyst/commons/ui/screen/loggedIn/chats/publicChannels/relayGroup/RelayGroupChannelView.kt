@@ -62,8 +62,10 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalRelayGroupPins
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.relayGroup.LoadRelayGroupChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.relayGroup.datasource.RelayGroupOpenChatHistorySubscription
@@ -255,7 +257,14 @@ private fun ChannelView(
             .metadata.stateFlow
             .collectAsStateWithLifecycle()
         val vouches = remember(channelState) { ChatRoomVouches(channel.memberKeys()) }
-        CompositionLocalProvider(LocalRelayGroupPins provides livePinRefs) {
+        val onQuotePrefill =
+            remember(newPostModel) {
+                { note: Note, md: String ->
+                    newPostModel.reply(note)
+                    appendChatQuote(newPostModel.message, md)
+                }
+            }
+        CompositionLocalProvider(LocalRelayGroupPins provides livePinRefs, LocalChatQuotePrefill provides onQuotePrefill) {
             RefreshingChatroomFeedView(
                 feedContentState = feedViewModel.feedState,
                 accountViewModel = accountViewModel,

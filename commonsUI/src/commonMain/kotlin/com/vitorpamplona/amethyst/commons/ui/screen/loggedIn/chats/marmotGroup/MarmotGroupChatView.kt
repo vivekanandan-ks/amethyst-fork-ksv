@@ -51,6 +51,7 @@ import com.vitorpamplona.amethyst.commons.chats.marmotGroup.MarmotGroupFeedViewM
 import com.vitorpamplona.amethyst.commons.chats.ui.ThinSendButton
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
+import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.marmotGroupLastReadRoute
 import com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui.ShowEmojiSuggestionList
@@ -87,7 +88,9 @@ import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsMarmotGroup
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsOneOnOne
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.CreateMarmotPollSheet
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.MarmotFileSender
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.MarmotFileUploader
@@ -208,9 +211,17 @@ fun MarmotGroupChatView(
         // members means not loaded yet, so keep them.
         val memberCount by chatroom.memberCount.collectAsStateWithLifecycle()
         val groupName by chatroom.displayName.collectAsStateWithLifecycle()
+        val onQuotePrefill =
+            remember(newMessageModel) {
+                { note: Note, md: String ->
+                    newMessageModel.reply(note)
+                    appendChatQuote(newMessageModel.message, md)
+                }
+            }
         CompositionLocalProvider(
             LocalChatIsOneOnOne provides (memberCount in 1..2 && groupName.isNullOrBlank()),
             LocalChatIsMarmotGroup provides true,
+            LocalChatQuotePrefill provides onQuotePrefill,
         ) {
             RefreshingChatroomFeedView(
                 feedContentState = feedViewModel.feedState,

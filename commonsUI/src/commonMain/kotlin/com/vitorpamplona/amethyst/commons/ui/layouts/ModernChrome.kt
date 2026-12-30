@@ -51,6 +51,7 @@ import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.isLight
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeSourceRetention
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurDefaults
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -71,13 +72,13 @@ val FloatingTopPillShape = RoundedCornerShape(50)
 val FloatingTabPillShape = RoundedCornerShape(20.dp)
 
 private val FloatingBlurRadius = 20.dp
-private const val TINT_ALPHA_LIGHT = 0.76f
-private const val TINT_ALPHA_DARK = 0.78f
+internal const val TINT_ALPHA_LIGHT = 0.76f
+internal const val TINT_ALPHA_DARK = 0.78f
 private const val FALLBACK_ALPHA_LIGHT = 0.90f
 private const val FALLBACK_ALPHA_DARK = 0.88f
 private const val NAV_BAR_3_BUTTON_MIN_DP = 36f
-private val LightRimBrush = Brush.verticalGradient(listOf(Color(0x11000000), Color(0x20000000)))
-private val DarkRimBrush = Brush.verticalGradient(listOf(Color(0x06FFFFFF), Color(0x11FFFFFF)))
+internal val LightRimBrush = Brush.verticalGradient(listOf(Color(0x11000000), Color(0x20000000)))
+internal val DarkRimBrush = Brush.verticalGradient(listOf(Color(0x06FFFFFF), Color(0x11FFFFFF)))
 
 /**
  * Styles navigation chrome (top bar, secondary tab pill, bottom bar) according to the Modern
@@ -140,7 +141,7 @@ fun Modifier.modernChromeSurface(
                     }
                 }
             surfaceMod.hazeBlur(
-                input = HazeInput.Sources(hazeState),
+                input = HazeInput.Sources(state = hazeState, retention = HazeSourceRetention.KeepLastFrame),
                 style = style,
                 performanceMode = HazePerformanceMode.Performance,
             )

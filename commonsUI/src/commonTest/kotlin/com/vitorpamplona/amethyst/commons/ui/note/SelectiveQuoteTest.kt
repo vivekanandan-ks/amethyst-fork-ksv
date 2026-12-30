@@ -20,6 +20,7 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.note
 
+import androidx.compose.ui.text.TextRange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -53,5 +54,16 @@ class SelectiveQuoteTest {
         val ranges = findWhitespaceNormalizedPhraseRanges(source, "world from\namethyst")
         assertEquals(1, ranges.size)
         assertEquals("world\nfrom   Amethyst", source.substring(ranges[0]))
+    }
+
+    @Test
+    fun resolveQuotedSelectionPreservesSelectionAcrossFocusLoss() {
+        val source = "First sentence. Second sentence."
+        assertEquals("Second", resolveQuotedSelection(source, TextRange(16, 22), TextRange.Zero))
+        // Collapsed current selection (e.g. after focus moves to Quote button) uses last non-empty selection.
+        assertEquals("Second", resolveQuotedSelection(source, TextRange.Zero, TextRange(16, 22)))
+        assertEquals("Second", resolveQuotedSelection(source, TextRange(5, 5), TextRange(22, 16)))
+        assertEquals(source, resolveQuotedSelection(source, TextRange.Zero, TextRange.Zero))
+        assertEquals("sentence.", resolveQuotedSelection(source, TextRange(23, 99), TextRange.Zero))
     }
 }

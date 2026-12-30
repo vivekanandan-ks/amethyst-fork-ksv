@@ -156,6 +156,18 @@ class OwnedEmojiPacksState(
         account.sendMyPublicAndPrivateOutbox(EmojiPackActions.create(signer, title, description, image))
     }
 
+    /** Creates a new emoji pack already containing [emojiTag] in a single publishable event. */
+    suspend fun createPackWithEmoji(
+        title: String,
+        emojiTag: EmojiUrlTag,
+        account: Account,
+    ) {
+        require(EmojiUrlTag.isValidShortcode(emojiTag.code)) { "Invalid emoji shortcode: ${emojiTag.code}" }
+        val pack = EmojiPackActions.create(signer, title)
+        val populated = EmojiPackActions.addEmojis(signer, pack, listOf(emojiTag), isPrivate = false, EmojiPackActions.OnConflict.REPLACE)
+        account.sendMyPublicAndPrivateOutbox(populated.event ?: pack)
+    }
+
     suspend fun updateMetadata(
         dTag: String,
         newTitle: String,

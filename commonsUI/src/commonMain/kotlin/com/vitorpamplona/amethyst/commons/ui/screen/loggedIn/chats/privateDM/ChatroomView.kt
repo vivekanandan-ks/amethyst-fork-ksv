@@ -41,6 +41,7 @@ import com.vitorpamplona.amethyst.commons.chats.privateDM.dal.ChatroomFeedViewMo
 import com.vitorpamplona.amethyst.commons.chats.privateDM.history.ChatHistoryGate
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
 import com.vitorpamplona.amethyst.commons.feeds.FeedState
+import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.chats.ChatFeedType
 import com.vitorpamplona.amethyst.commons.model.chats.formatHistoryReachDate
@@ -69,7 +70,9 @@ import com.vitorpamplona.amethyst.commons.ui.note.LoadAddressableNote
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ObserveRelayListForDMsAndDisplayIfNotFound
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsMessageRequest
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.observeIsMessageRequest
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.datasource.ChatroomFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.header.DmReportWarningCard
@@ -346,7 +349,17 @@ fun ChatroomViewUI(
             }
         },
     ) { listContentPadding, dayIndicatorTopOffset ->
-        CompositionLocalProvider(LocalChatIsMessageRequest provides observeIsMessageRequest(room, accountViewModel)) {
+        val onQuotePrefill =
+            remember(newPostModel) {
+                { note: Note, md: String ->
+                    newPostModel.reply(note)
+                    appendChatQuote(newPostModel.message, md)
+                }
+            }
+        CompositionLocalProvider(
+            LocalChatIsMessageRequest provides observeIsMessageRequest(room, accountViewModel),
+            LocalChatQuotePrefill provides onQuotePrefill,
+        ) {
             RefreshingChatroomFeedView(
                 feedContentState = feedViewModel.feedState,
                 accountViewModel = accountViewModel,

@@ -20,7 +20,6 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.note
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -52,18 +50,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.cancel
+import com.vitorpamplona.amethyst.commons.resources.clear
 import com.vitorpamplona.amethyst.commons.resources.quote
 import com.vitorpamplona.amethyst.commons.resources.quote_select_text_hint
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.stringRes
-import com.vitorpamplona.amethyst.commons.ui.theme.isLight
 import com.vitorpamplona.quartz.nip01Core.core.HexKey
 
 /** Handles clicking a `>` blockquote in a reply: scrolls to [parentNoteId] and highlights [quotedText]. */
@@ -202,6 +201,25 @@ internal fun ClickableQuoteBlock(
 }
 
 /**
+ * Resolves the text to quote, preferring [currentSelection] and falling back to [lastSelection]
+ * so focus moving onto the Quote button does not collapse a selection into quoting the whole post.
+ */
+internal fun resolveQuotedSelection(
+    sourceText: String,
+    currentSelection: TextRange,
+    lastSelection: TextRange,
+): String {
+    val active = if (!currentSelection.collapsed) currentSelection else lastSelection
+    val selected =
+        if (active.collapsed) {
+            ""
+        } else {
+            sourceText.substring(active.min.coerceIn(0, sourceText.length), active.max.coerceIn(0, sourceText.length))
+        }
+    return selected.ifBlank { sourceText }
+}
+
+/**
  * Lets the user highlight any phrase from [sourceText] and insert it as a Markdown `>` quote.
  * Uses a read-only [TextField] so selection offsets work consistently on Android, Desktop, and iOS.
  */
@@ -212,74 +230,73 @@ fun QuoteTextSelectionDialog(
     onDismiss: () -> Unit,
 ) {
     var fieldValue by remember(sourceText) { mutableStateOf(TextFieldValue(sourceText)) }
-    val selected =
-        fieldValue.selection.let { sel ->
-            if (sel.collapsed) {
-                ""
-            } else {
-                sourceText.substring(sel.min.coerceIn(0, sourceText.length), sel.max.coerceIn(0, sourceText.length))
-            }
-        }
-    val quoteText = selected.ifBlank { sourceText }
+    // Preserved across focus loss when pressing the Quote button.
+    var lastSelection by remember(sourceText) { mutableStateOf(TextRange.Zero) }
+    val hasSelection = !fieldValue.selection.collapsed || !lastSelection.collapsed
+    val quoteText = resolveQuotedSelection(sourceText, fieldValue.selection, lastSelection)
 
     val scheme = MaterialTheme.colorScheme
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
-    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.90f) else scheme.surfaceContainerHigh
-    val border =
-        if (translucent) {
-            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-            BorderStroke(0.5.dp, rim)
-        } else {
-            null
-        }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = FloatingTabPillShape,
-            color = containerColor,
-            border = border,
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
+        shape = FloatingTabPillShape,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = stringRes(Res.string.quote_select_text_hint),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = scheme.onSurface,
-                )
-                TextField(
-                    value = fieldValue,
-                    onValueChange = { fieldValue = fieldValue.copy(selection = it.selection) },
-                    readOnly = true,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 300.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
-                            unfocusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
-                        ),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringRes(Res.string.cancel))
+            Text(
+                text = stringRes(Res.string.quote_select_text_hint),
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.onSurface,
+            )
+            TextField(
+                value = fieldValue,
+                onValueChange = { updated ->
+                    fieldValue = fieldValue.copy(selection = updated.selection)
+                    if (!updated.selection.collapsed) {
+                        lastSelection = updated.selection
                     }
-                    Button(
-                        enabled = quoteText.isNotBlank(),
+                },
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 300.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors =
+                    TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
+                        unfocusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
+                    ),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hasSelection) {
+                    TextButton(
                         onClick = {
-                            onQuote(formatMarkdownQuote(quoteText))
-                            onDismiss()
+                            lastSelection = TextRange.Zero
+                            fieldValue = fieldValue.copy(selection = TextRange.Zero)
                         },
                     ) {
-                        Text(stringRes(Res.string.quote))
+                        Text(stringRes(Res.string.clear))
                     }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringRes(Res.string.cancel))
+                }
+                Button(
+                    enabled = quoteText.isNotBlank(),
+                    onClick = {
+                        onQuote(formatMarkdownQuote(quoteText))
+                        onDismiss()
+                    },
+                ) {
+                    Text(stringRes(Res.string.quote))
                 }
             }
         }

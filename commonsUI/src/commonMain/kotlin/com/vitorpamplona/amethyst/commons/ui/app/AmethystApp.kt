@@ -85,8 +85,12 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberCoarseLocationPe
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.DisplayErrorMessages
 import com.vitorpamplona.amethyst.commons.ui.keystorage.KeyStorageHost
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowOverlayHost
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalOverlayHost
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
+import com.vitorpamplona.amethyst.commons.ui.layouts.OverlayHostState
+import com.vitorpamplona.amethyst.commons.ui.layouts.recordModalBackdrop
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.LocalTabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.TabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.dock.LocalDockController
@@ -131,6 +135,8 @@ import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiPanelHost
 import com.vitorpamplona.amethyst.commons.unicodeEmoji.ui.EmojiPanelScope
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.utils.Log
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputSharing
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -322,7 +328,7 @@ private fun ObserveAntiSpamFilterSettings(accountViewModel: AccountViewModel) {
     LocalCache.antiSpam.active = isSpamActive
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalHazeApi::class)
 @Composable
 private fun AppNavigation(
     accountViewModel: AccountViewModel,
@@ -394,6 +400,7 @@ private fun AppNavigation(
     MoveDeckIntoDock(accountViewModel, dockPrefs)
     var clickedCustomEmoji by remember { mutableStateOf<CustomEmojiTarget?>(null) }
     val onCustomEmojiClick = remember { { target: CustomEmojiTarget -> clickedCustomEmoji = target } }
+    val overlayHost = remember { OverlayHostState() }
 
     CompositionLocalProvider(
         LocalScreenLayout provides screenLayout,
@@ -402,6 +409,7 @@ private fun AppNavigation(
         LocalAppNav provides nav,
         LocalTabReselectCoordinator provides tabReselectCoordinator,
         LocalCustomEmojiClick provides onCustomEmojiClick,
+        LocalOverlayHost provides overlayHost,
         // The finders shared composables reach for through the no-arg observeUser* /
         // EventFinderFilterAssemblerSubscription(note) overloads; they error() when unprovided.
         LocalUserFinder provides accountViewModel.dataSources().userFinder,
@@ -427,7 +435,12 @@ private fun AppNavigation(
 
         // A Ctrl/Cmd-click opens what it reaches in the background (tabs and windows layouts).
         Box(Modifier.fillMaxSize().openInBackgroundOnModifiedClick(nav)) {
-            Box(Modifier.fillMaxSize().let { if (appHazeState != null) it.hazeSource(appHazeState) else it }) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .recordModalBackdrop(overlayHost)
+                    .let { if (appHazeState != null) it.hazeSource(state = appHazeState, inputSharing = HazeInputSharing.Always) else it },
+            ) {
                 AppShellLayout(
                     accountViewModel = accountViewModel,
                     nav = nav,
@@ -495,6 +508,10 @@ private fun AppNavigation(
                 nav = nav,
                 onDismiss = { clickedCustomEmoji = null },
             )
+        }
+        // Rendered last and outside hazeSource so every glass dialog/sheet/menu blurs the real app behind it.
+        CompositionLocalProvider(LocalChromeHazeState provides appHazeState) {
+            InWindowOverlayHost(overlayHost)
         }
     }
 }

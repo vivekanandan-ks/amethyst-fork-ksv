@@ -71,14 +71,20 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalDisappearingScaffoldPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.note.LocalCurrentNoteParentId
+import com.vitorpamplona.amethyst.commons.ui.note.LocalQuoteJump
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.SaveableFeedState
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatroomMessageCompose
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.ThreadItemMeta
 import com.vitorpamplona.amethyst.commons.ui.theme.FeedPadding
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
+import com.vitorpamplona.quartz.nip01Core.core.HexKey
 import com.vitorpamplona.quartz.nip37Drafts.DraftWrapEvent
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val SUBJECT_ONLY_CONTENT_TYPE = -2
@@ -299,6 +305,13 @@ fun ChatFeedLoaded(
 
     val scope = rememberCoroutineScope()
     val highlightedNoteId = remember { mutableStateOf<String?>(null) }
+    var activeQuoteHighlight by remember { mutableStateOf<Pair<HexKey, String>?>(null) }
+    LaunchedEffect(activeQuoteHighlight) {
+        if (activeQuoteHighlight != null) {
+            delay(2_450L)
+            activeQuoteHighlight = null
+        }
+    }
 
     // A target inside a collapsed run is not a row: reveal the run, then scroll once it is drawn.
     var pendingScrollId by remember { mutableStateOf<String?>(null) }
@@ -349,8 +362,15 @@ fun ChatFeedLoaded(
     // can be just the time of day. Open has none: its stamps say the day themselves.
     val chatLayout = LocalDisplaySettings.current.chatLayout
     val pinsDay = chatLayout != ChatLayoutType.OPEN
+    val onQuoteJump: (HexKey, String) -> Unit =
+        remember {
+            { parentId, quotedText ->
+                activeQuoteHighlight = parentId to quotedText
+                latestScrollToNote(parentId)
+            }
+        }
 
-    CompositionLocalProvider(LocalChatDayShownByFeed provides pinsDay) {
+    CompositionLocalProvider(LocalChatDayShownByFeed provides pinsDay, LocalQuoteJump provides onQuoteJump) {
         Box(Modifier.fillMaxSize()) {
             val itemAnimations = rememberFeedItemAnimations(listState)
 
@@ -424,20 +444,31 @@ fun ChatFeedLoaded(
                                 if (claimed != null) {
                                     claimed.Render(item)
                                 } else {
-                                    ChatroomMessageCompose(
-                                        baseNote = item,
-                                        routeForLastRead = routeForLastRead,
-                                        accountViewModel = accountViewModel,
-                                        nav = nav,
-                                        onWantsToReply = onWantsToReply,
-                                        onWantsToEditDraft = onWantsToEditDraft,
-                                        onScrollToNote = onScrollToNote,
-                                        shouldHighlight = highlightedNoteId.value == item.idHex,
-                                        onHighlightFinished = { highlightedNoteId.value = null },
-                                        groupPosition = watchChatGroupPosition(newer, item, older),
-                                        previousNoteId = older?.idHex,
-                                        onWantsToEditChatMessage = onWantsToEditChatMessage,
-                                    )
+                                    val parentNoteId = remember(item) { item.replyTo?.lastOrNull()?.idHex }
+                                    val quoteHit = activeQuoteHighlight?.takeIf { it.first == item.idHex }
+                                    val quoteMeta =
+                                        remember(quoteHit) {
+                                            quoteHit?.let { ThreadItemMeta(highlightQuery = it.second, highlightExact = true) }
+                                        }
+                                    CompositionLocalProvider(
+                                        LocalCurrentNoteParentId provides parentNoteId,
+                                        LocalThreadItemMeta provides quoteMeta,
+                                    ) {
+                                        ChatroomMessageCompose(
+                                            baseNote = item,
+                                            routeForLastRead = routeForLastRead,
+                                            accountViewModel = accountViewModel,
+                                            nav = nav,
+                                            onWantsToReply = onWantsToReply,
+                                            onWantsToEditDraft = onWantsToEditDraft,
+                                            onScrollToNote = onScrollToNote,
+                                            shouldHighlight = highlightedNoteId.value == item.idHex,
+                                            onHighlightFinished = { highlightedNoteId.value = null },
+                                            groupPosition = watchChatGroupPosition(newer, item, older),
+                                            previousNoteId = older?.idHex,
+                                            onWantsToEditChatMessage = onWantsToEditChatMessage,
+                                        )
+                                    }
                                 }
                             }
                         }

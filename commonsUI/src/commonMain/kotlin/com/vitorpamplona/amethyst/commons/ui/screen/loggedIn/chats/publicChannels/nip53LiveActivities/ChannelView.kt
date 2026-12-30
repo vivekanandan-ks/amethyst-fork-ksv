@@ -21,6 +21,7 @@
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -34,7 +35,9 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadLiveActivityChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities.ShowVideoStreaming
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities.header.LiveStreamGoalHeader
@@ -142,17 +145,26 @@ fun LiveActivityChannelView(
             .metadata.stateFlow
             .collectAsStateWithLifecycle()
         val vouches = remember(channelState) { ChatRoomVouches(setOf(channel.address.pubKeyHex) + channel.participantKeys()) }
-        RefreshingChatroomFeedView(
-            feedContentState = feedViewModel.feedState,
-            accountViewModel = accountViewModel,
-            nav = nav,
-            routeForLastRead = "Channel/${channel.address.toValue()}",
-            avoidDraft = newPostModel.draftTag,
-            onWantsToReply = newPostModel::reply,
-            onWantsToEditDraft = newPostModel::editFromDraft,
-            collapseOutsideNetwork = vouches,
-            contentPadding = listContentPadding,
-            dayIndicatorTopOffset = dayIndicatorTopOffset,
-        )
+        val onQuotePrefill =
+            remember(newPostModel) {
+                { note: Note, md: String ->
+                    newPostModel.reply(note)
+                    appendChatQuote(newPostModel.message, md)
+                }
+            }
+        CompositionLocalProvider(LocalChatQuotePrefill provides onQuotePrefill) {
+            RefreshingChatroomFeedView(
+                feedContentState = feedViewModel.feedState,
+                accountViewModel = accountViewModel,
+                nav = nav,
+                routeForLastRead = "Channel/${channel.address.toValue()}",
+                avoidDraft = newPostModel.draftTag,
+                onWantsToReply = newPostModel::reply,
+                onWantsToEditDraft = newPostModel::editFromDraft,
+                collapseOutsideNetwork = vouches,
+                contentPadding = listContentPadding,
+                dayIndicatorTopOffset = dayIndicatorTopOffset,
+            )
+        }
     }
 }

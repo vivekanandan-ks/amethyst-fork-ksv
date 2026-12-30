@@ -33,17 +33,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
@@ -57,8 +66,11 @@ import androidx.compose.ui.window.PopupProperties
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowAnchoredPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.isLight
+import kotlin.math.roundToInt
 
 private val MenuShape = RoundedCornerShape(20.dp)
 private val MenuSectionShape = RoundedCornerShape(14.dp)
@@ -92,6 +104,50 @@ fun RoundedDropdownMenu(
     properties: PopupProperties = PopupProperties(focusable = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
+    Spacer(
+        modifier =
+            Modifier.size(0.dp).onGloballyPositioned { coords ->
+                val parent = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                val r = parent.boundsInRoot()
+                anchorBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            },
+    )
+
+    val windowSize = LocalWindowInfo.current.containerSize
+    val anchor = anchorBounds
+    val canAnchorInWindow =
+        canUseInWindowGlassOverlay() &&
+            anchor != null &&
+            anchor.width < windowSize.width * 0.9f &&
+            anchor.height < windowSize.height * 0.9f
+
+    if (expanded && canAnchorInWindow) {
+        val offsetPx =
+            with(LocalDensity.current) {
+                IntOffset(offset.x.roundToPx(), offset.y.roundToPx())
+            }
+        InWindowAnchoredPopup(
+            anchorBounds = anchor,
+            onDismiss = onDismissRequest,
+            shape = MenuShape,
+            extraOffset = offsetPx,
+        ) {
+            Column(
+                modifier =
+                    modifier
+                        .widthIn(min = 112.dp, max = 280.dp + (MenuSidePadding + MenuSectionPadding) * 2)
+                        .width(IntrinsicSize.Max)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = MenuSidePadding, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(MenuSectionGap),
+            ) {
+                content()
+            }
+        }
+        return
+    }
+
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     val scheme = MaterialTheme.colorScheme
     val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh

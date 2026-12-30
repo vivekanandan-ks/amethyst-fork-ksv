@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.chats.geohashChat.GeohashChatViewModel
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.dal.ChannelFeedViewModel
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
+import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.geohashChat.GeohashChatChannel
 import com.vitorpamplona.amethyst.commons.model.location.LocationResult
 import com.vitorpamplona.amethyst.commons.relayClient.user.observeUserPicture
@@ -94,10 +95,12 @@ import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatActingIdentities
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDisplayNameResolver
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatReactOverride
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatShowSelfAuthorName
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatSuppressGeohash
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.ChannelNewMessageViewModel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.EditFieldRow
@@ -287,16 +290,25 @@ private fun GeohashChatRoom(
                         }
                     },
                 ) {
-                    RefreshingChatroomFeedView(
-                        feedContentState = feedViewModel.feedState,
-                        accountViewModel = accountViewModel,
-                        nav = nav,
-                        routeForLastRead = "Channel/geohash:$geohash",
-                        onWantsToReply = newMessageModel::reply,
-                        onWantsToEditDraft = {},
-                        contentPadding = listContentPadding,
-                        dayIndicatorTopOffset = dayIndicatorTopOffset,
-                    )
+                    val onQuotePrefill =
+                        remember(newMessageModel) {
+                            { note: Note, md: String ->
+                                newMessageModel.reply(note)
+                                appendChatQuote(newMessageModel.message, md)
+                            }
+                        }
+                    CompositionLocalProvider(LocalChatQuotePrefill provides onQuotePrefill) {
+                        RefreshingChatroomFeedView(
+                            feedContentState = feedViewModel.feedState,
+                            accountViewModel = accountViewModel,
+                            nav = nav,
+                            routeForLastRead = "Channel/geohash:$geohash",
+                            onWantsToReply = newMessageModel::reply,
+                            onWantsToEditDraft = {},
+                            contentPadding = listContentPadding,
+                            dayIndicatorTopOffset = dayIndicatorTopOffset,
+                        )
+                    }
                 }
             }
         }

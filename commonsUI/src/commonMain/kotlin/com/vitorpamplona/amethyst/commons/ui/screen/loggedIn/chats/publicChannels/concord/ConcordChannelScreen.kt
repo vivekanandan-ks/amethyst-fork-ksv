@@ -115,8 +115,10 @@ import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowU
 import com.vitorpamplona.amethyst.commons.ui.note.dateAndTimeOfDay
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatCollapseResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDisplayNameResolver
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatTitleResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.concordTimerText
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.ChatFileUploader
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.SuccessfulUploads
@@ -322,10 +324,18 @@ fun ConcordChannelScreen(
                 .imePaddingSafe(),
         ) {
             Column(Modifier.fillMaxHeight().weight(1f, true)) {
+                val onQuotePrefill =
+                    remember(newMessageModel) {
+                        { note: Note, md: String ->
+                            newMessageModel.reply(note)
+                            appendChatQuote(newMessageModel.message, md)
+                        }
+                    }
                 CompositionLocalProvider(
                     LocalChatDisplayNameResolver provides nameResolver,
                     LocalChatCollapseResolver provides collapseResolver,
                     LocalChatTitleResolver provides titleResolver,
+                    LocalChatQuotePrefill provides onQuotePrefill,
                 ) {
                     RefreshingChatroomFeedView(
                         feedContentState = feedViewModel.feedState,

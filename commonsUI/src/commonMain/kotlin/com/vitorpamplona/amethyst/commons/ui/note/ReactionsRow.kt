@@ -98,6 +98,8 @@ import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -109,9 +111,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -185,7 +188,10 @@ import com.vitorpamplona.amethyst.commons.ui.components.toasts.multiline.UserBas
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTopPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowAnchoredPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.layouts.NoteHorizontalPadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.CommentIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ExpandLessIcon
@@ -296,6 +302,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -2007,6 +2014,37 @@ fun ReactionChoicePopup(
         return
     }
 
+    var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
+    Spacer(
+        modifier =
+            Modifier.size(0.dp).onGloballyPositioned { coords ->
+                val parent = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                val r = parent.boundsInRoot()
+                anchorBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            },
+    )
+
+    val anchor = anchorBounds
+    if (canUseInWindowGlassOverlay() && anchor != null) {
+        InWindowAnchoredPopup(
+            anchorBounds = anchor,
+            onDismiss = { visibilityState.targetState = false },
+            shape = FloatingTabPillShape,
+            placeAbove = true,
+            extraOffset = IntOffset(0, iconSizePx),
+        ) {
+            ReactionChoicePopupContent(
+                reactions,
+                toRemove = toRemove,
+                onClick = sendReaction,
+                onChangeAmount = onChangeAmount,
+                onExpand = { expandedPicker = true },
+                inGlassOverlay = true,
+            )
+        }
+        return
+    }
+
     Popup(
         alignment = Alignment.BottomCenter,
         offset = IntOffset(0, iconSizePx),
@@ -2040,114 +2078,25 @@ private fun ExpandedReactionPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
-    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
-    val border =
-        if (translucent) {
-            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-            BorderStroke(0.5.dp, rim)
-        } else {
-            null
-        }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 520.dp),
-            shape = FloatingTabPillShape,
-            color = containerColor,
-            border = border,
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                ) {
-                    listOfReactions.forEach { reactionType ->
-                        ActionableReactionButton(
-                            reactionType = reactionType,
-                            onClick = { onPick(reactionType) },
-                            onChangeAmount = onChangeAmount,
-                            toRemove = toRemove,
-                        )
-                    }
-                    Box(
-                        modifier =
-                            reactionBox
-                                .clip(CircleShape)
-                                .background(scheme.onSurface.copy(alpha = 0.08f))
-                                .clickable(onClick = onChangeAmount),
-                        contentAlignment = Center,
-                    ) {
-                        Icon(
-                            symbol = MaterialSymbols.Add,
-                            contentDescription = stringRes(Res.string.change_reaction),
-                            modifier = Size20Modifier,
-                            tint = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
-
-                // Reuse the full EmojiPicker: custom emoji packs bar, Unicode categories, search, and skin tones.
-                EmojiPicker(
-                    emojiPacks = accountViewModel.account.emoji,
-                    onPickUnicode = onPick,
-                    onPickCustom = { media -> onPick(":${media.code}:${media.link}") },
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    showFavorites = false,
-                    fillHeight = true,
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ReactionChoicePopupContent(
-    listOfReactions: ImmutableList<String>,
-    toRemove: ImmutableSet<String>,
-    onClick: (reactionType: String) -> Unit,
-    onChangeAmount: () -> Unit,
-    onExpand: (() -> Unit)? = null,
-) {
-    val display = LocalDisplaySettings.current
-    val floating = display.modernFloatingBars
-    val translucent = display.modernTranslucentBlur
-    val scheme = MaterialTheme.colorScheme
-    val shape = if (floating) FloatingTabPillShape else SmallBorder
-    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceVariant
-    val border =
-        if (translucent) {
-            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-            BorderStroke(0.5.dp, rim)
-        } else {
-            null
-        }
-    Box(HalfPadding, contentAlignment = Center) {
-        Surface(
-            modifier = Modifier.widthIn(max = 320.dp),
-            shape = shape,
-            shadowElevation = if (translucent) 2.dp else 8.dp,
-            color = containerColor,
-            border = border,
-        ) {
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp, max = 520.dp),
+        shape = FloatingTabPillShape,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             FlowRow(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 listOfReactions.forEach { reactionType ->
                     ActionableReactionButton(
                         reactionType = reactionType,
-                        onClick = { onClick(reactionType) },
+                        onClick = { onPick(reactionType) },
                         onChangeAmount = onChangeAmount,
                         toRemove = toRemove,
                     )
                 }
-
                 Box(
                     modifier =
                         reactionBox
@@ -2163,25 +2112,109 @@ fun ReactionChoicePopupContent(
                         tint = scheme.onSurfaceVariant,
                     )
                 }
+            }
 
-                if (onExpand != null) {
-                    Box(
-                        modifier =
-                            reactionBox
-                                .clip(CircleShape)
-                                .background(scheme.onSurface.copy(alpha = 0.08f))
-                                .clickable(onClick = onExpand),
-                        contentAlignment = Center,
-                    ) {
-                        Icon(
-                            symbol = MaterialSymbols.ExpandMore,
-                            contentDescription = stringRes(Res.string.expand),
-                            modifier = Size20Modifier,
-                            tint = scheme.onSurfaceVariant,
-                        )
-                    }
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+
+            // Reuse the full EmojiPicker: custom emoji packs bar, Unicode categories, search, and skin tones.
+            EmojiPicker(
+                emojiPacks = accountViewModel.account.emoji,
+                onPickUnicode = onPick,
+                onPickCustom = { media -> onPick(":${media.code}:${media.link}") },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                showFavorites = false,
+                fillHeight = true,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ReactionChoicePopupContent(
+    listOfReactions: ImmutableList<String>,
+    toRemove: ImmutableSet<String>,
+    onClick: (reactionType: String) -> Unit,
+    onChangeAmount: () -> Unit,
+    onExpand: (() -> Unit)? = null,
+    inGlassOverlay: Boolean = false,
+) {
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (floating) FloatingTabPillShape else SmallBorder
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceVariant
+    val border =
+        if (translucent) {
+            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rim)
+        } else {
+            null
+        }
+    val rowContent: @Composable () -> Unit = {
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
+            listOfReactions.forEach { reactionType ->
+                ActionableReactionButton(
+                    reactionType = reactionType,
+                    onClick = { onClick(reactionType) },
+                    onChangeAmount = onChangeAmount,
+                    toRemove = toRemove,
+                )
+            }
+
+            Box(
+                modifier =
+                    reactionBox
+                        .clip(CircleShape)
+                        .background(scheme.onSurface.copy(alpha = 0.08f))
+                        .clickable(onClick = onChangeAmount),
+                contentAlignment = Center,
+            ) {
+                Icon(
+                    symbol = MaterialSymbols.Add,
+                    contentDescription = stringRes(Res.string.change_reaction),
+                    modifier = Size20Modifier,
+                    tint = scheme.onSurfaceVariant,
+                )
+            }
+
+            if (onExpand != null) {
+                Box(
+                    modifier =
+                        reactionBox
+                            .clip(CircleShape)
+                            .background(scheme.onSurface.copy(alpha = 0.08f))
+                            .clickable(onClick = onExpand),
+                    contentAlignment = Center,
+                ) {
+                    Icon(
+                        symbol = MaterialSymbols.ExpandMore,
+                        contentDescription = stringRes(Res.string.expand),
+                        modifier = Size20Modifier,
+                        tint = scheme.onSurfaceVariant,
+                    )
                 }
             }
+        }
+    }
+    if (inGlassOverlay) {
+        Box(modifier = Modifier.widthIn(max = 320.dp)) { rowContent() }
+        return
+    }
+    Box(HalfPadding, contentAlignment = Center) {
+        Surface(
+            modifier = Modifier.widthIn(max = 320.dp),
+            shape = shape,
+            shadowElevation = if (translucent) 2.dp else 8.dp,
+            color = containerColor,
+            border = border,
+        ) {
+            rowContent()
         }
     }
 }
@@ -2480,7 +2513,7 @@ private fun ReactionReactorsDialog(
                         Modifier
                     },
             ) {
-                ChipReactionGlyph(reactionType.ifEmpty { "+" })
+                ChipReactionGlyph(reactionType.ifEmpty { "+" }, fontSize = 24.sp)
             }
             Text(
                 text = showCount(count),
@@ -2583,79 +2616,66 @@ private fun NoteEventUsersDialog(
     if (withAuthors.isEmpty()) return
 
     val scheme = MaterialTheme.colorScheme
-    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
-    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh
-    val border =
-        if (translucent) {
-            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-            BorderStroke(0.5.dp, rim)
-        } else {
-            null
-        }
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
+        shape = FloatingTabPillShape,
+    ) {
+        Column(modifier = Modifier.padding(vertical = 14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                header(withAuthors.size)
+            }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = FloatingTabPillShape,
-            color = containerColor,
-            border = border,
-        ) {
-            Column(modifier = Modifier.padding(vertical = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    verticalAlignment = CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    header(withAuthors.size)
-                }
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(top = 6.dp),
-                ) {
-                    items(withAuthors, key = { it.idHex }) { itemNote ->
-                        val user = itemNote.author ?: return@items
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (openNoteOnClick(itemNote)) {
-                                            nav.nav { routeFor(itemNote, accountViewModel.account) }
-                                        } else {
-                                            nav.nav(routeFor(user))
-                                        }
-                                        onDismiss()
-                                    }.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            // UserPicture renders the rounded avatar with its WoT ScoreTag automatically.
-                            UserPicture(user, size = 36.dp, accountViewModel = accountViewModel, nav = nav)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Box(modifier = Modifier.weight(1f, fill = false)) {
-                                        UsernameDisplay(baseUser = user, accountViewModel = accountViewModel)
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(top = 6.dp),
+            ) {
+                items(withAuthors, key = { it.idHex }) { itemNote ->
+                    val user = itemNote.author ?: return@items
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (openNoteOnClick(itemNote)) {
+                                        nav.nav { routeFor(itemNote, accountViewModel.account) }
+                                    } else {
+                                        nav.nav(routeFor(user))
                                     }
-                                    val pow = remember(itemNote.event) { itemNote.event?.pow()?.takeIf { it > 0 } }
-                                    if (pow != null) {
-                                        DisplayPoW(pow, accountViewModel)
-                                    }
+                                    onDismiss()
+                                }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // UserPicture renders the rounded avatar with its WoT ScoreTag automatically.
+                        UserPicture(user, size = 36.dp, accountViewModel = accountViewModel, nav = nav)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(modifier = Modifier.weight(1f, fill = false)) {
+                                    UsernameDisplay(baseUser = user, accountViewModel = accountViewModel)
                                 }
-                                itemNote.createdAt()?.let { createdAt ->
-                                    Text(
-                                        text = dateAndTimeOfDay(createdAt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = scheme.placeholderText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                val pow = remember(itemNote.event) { itemNote.event?.pow()?.takeIf { it > 0 } }
+                                if (pow != null) {
+                                    DisplayPoW(pow, accountViewModel)
                                 }
                             }
-                            trailing?.invoke(itemNote)
+                            itemNote.createdAt()?.let { createdAt ->
+                                Text(
+                                    text = dateAndTimeOfDay(createdAt),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.placeholderText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
+                        trailing?.invoke(itemNote)
                     }
                 }
             }
@@ -2942,6 +2962,81 @@ fun ZapAmountChoicePopup(
 ) {
     val yOffset = with(LocalDensity.current) { -popupYOffset.toPx().toInt() }
 
+    var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
+    Spacer(
+        modifier =
+            Modifier.size(0.dp).onGloballyPositioned { coords ->
+                val parent = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                val r = parent.boundsInRoot()
+                anchorBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            },
+    )
+
+    val zapContent: @Composable (Boolean) -> Unit = { inGlassOverlay ->
+        ZapAmountChoicePopupContent(
+            amountChoices = amountChoices,
+            railCapability = railCapability,
+            inGlassOverlay = inGlassOverlay,
+            onLightningZap = { amountInSats ->
+                onZapStarts()
+                // The user picked Lightning: the nutzap route does not take it.
+                accountViewModel.zap(
+                    baseNote,
+                    amountInSats * 1000,
+                    null,
+                    "",
+                    true,
+                    onError,
+                    onProgress,
+                    onPayViaIntent,
+                    allowNutzap = false,
+                )
+                visibilityState.targetState = false
+            },
+            onNutzap = { amountInSats ->
+                onZapStarts()
+                // Instant click feedback. Without this initial nudge
+                // the bar stays flat for ~1s until scrubLocallyStale-
+                // Proofs returns; the user thinks the tap was lost.
+                onProgress(0.05f)
+                accountViewModel.sendNutzap(
+                    baseNote = baseNote,
+                    amountSats = amountInSats,
+                    message = "",
+                    onError = onError,
+                    onProgress = onProgress,
+                )
+                visibilityState.targetState = false
+            },
+            onOnchainAmount = { amount ->
+                onOnchainAmount(amount)
+                visibilityState.targetState = false
+            },
+            onReloadNutzap = { amount ->
+                onReloadNutzap(amount)
+                visibilityState.targetState = false
+            },
+            onChangeAmount = onChangeAmount,
+            // The hand-off sends the user to another app; leaving the popup
+            // stacked behind it would be waiting for a tap that never comes.
+            onHandedOff = { visibilityState.targetState = false },
+        )
+    }
+
+    val anchor = anchorBounds
+    if (canUseInWindowGlassOverlay() && anchor != null) {
+        InWindowAnchoredPopup(
+            anchorBounds = anchor,
+            onDismiss = { visibilityState.targetState = false },
+            shape = FloatingTabPillShape,
+            placeAbove = true,
+            extraOffset = IntOffset(0, yOffset),
+        ) {
+            zapContent(true)
+        }
+        return
+    }
+
     Popup(
         alignment = Alignment.BottomCenter,
         offset = IntOffset(0, yOffset),
@@ -2953,53 +3048,7 @@ fun ZapAmountChoicePopup(
             enter = popupAnimationEnter,
             exit = popupAnimationExit,
         ) {
-            ZapAmountChoicePopupContent(
-                amountChoices = amountChoices,
-                railCapability = railCapability,
-                onLightningZap = { amountInSats ->
-                    onZapStarts()
-                    // The user picked Lightning: the nutzap route does not take it.
-                    accountViewModel.zap(
-                        baseNote,
-                        amountInSats * 1000,
-                        null,
-                        "",
-                        true,
-                        onError,
-                        onProgress,
-                        onPayViaIntent,
-                        allowNutzap = false,
-                    )
-                    visibilityState.targetState = false
-                },
-                onNutzap = { amountInSats ->
-                    onZapStarts()
-                    // Instant click feedback. Without this initial nudge
-                    // the bar stays flat for ~1s until scrubLocallyStale-
-                    // Proofs returns; the user thinks the tap was lost.
-                    onProgress(0.05f)
-                    accountViewModel.sendNutzap(
-                        baseNote = baseNote,
-                        amountSats = amountInSats,
-                        message = "",
-                        onError = onError,
-                        onProgress = onProgress,
-                    )
-                    visibilityState.targetState = false
-                },
-                onOnchainAmount = { amount ->
-                    onOnchainAmount(amount)
-                    visibilityState.targetState = false
-                },
-                onReloadNutzap = { amount ->
-                    onReloadNutzap(amount)
-                    visibilityState.targetState = false
-                },
-                onChangeAmount = onChangeAmount,
-                // The hand-off sends the user to another app; leaving the popup
-                // stacked behind it would be waiting for a tap that never comes.
-                onHandedOff = { visibilityState.targetState = false },
-            )
+            zapContent(false)
         }
     }
 }
@@ -3015,23 +3064,31 @@ fun ZapAmountChoicePopupContent(
     onChangeAmount: () -> Unit,
     onReloadNutzap: (Long) -> Unit = {},
     onHandedOff: () -> Unit = {},
+    inGlassOverlay: Boolean = false,
 ) {
+    val grid: @Composable () -> Unit = {
+        ZapAmountChoiceGrid(
+            amountChoices = amountChoices,
+            railCapability = railCapability,
+            onLightningZap = onLightningZap,
+            onNutzap = onNutzap,
+            onOnchainAmount = onOnchainAmount,
+            onChangeAmount = onChangeAmount,
+            onReloadNutzap = onReloadNutzap,
+            onHandedOff = onHandedOff,
+        )
+    }
+    if (inGlassOverlay) {
+        grid()
+        return
+    }
     Box(HalfPadding, contentAlignment = Center) {
         ElevatedCard(
             shape = SmallBorder,
             elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            ZapAmountChoiceGrid(
-                amountChoices = amountChoices,
-                railCapability = railCapability,
-                onLightningZap = onLightningZap,
-                onNutzap = onNutzap,
-                onOnchainAmount = onOnchainAmount,
-                onChangeAmount = onChangeAmount,
-                onReloadNutzap = onReloadNutzap,
-                onHandedOff = onHandedOff,
-            )
+            grid()
         }
     }
 }

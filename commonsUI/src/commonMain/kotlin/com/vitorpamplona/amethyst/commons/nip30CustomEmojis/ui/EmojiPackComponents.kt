@@ -25,9 +25,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,15 +39,18 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
@@ -63,7 +69,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
@@ -82,14 +87,18 @@ import com.vitorpamplona.amethyst.commons.resources.emoji_copy_shortcode
 import com.vitorpamplona.amethyst.commons.resources.emoji_from_pack
 import com.vitorpamplona.amethyst.commons.resources.emoji_pack_add
 import com.vitorpamplona.amethyst.commons.resources.emoji_pack_added
+import com.vitorpamplona.amethyst.commons.resources.emoji_pack_name_label
 import com.vitorpamplona.amethyst.commons.resources.kind_emoji_packs
 import com.vitorpamplona.amethyst.commons.resources.my_emoji_list_by_author
+import com.vitorpamplona.amethyst.commons.resources.new_emoji_pack
 import com.vitorpamplona.amethyst.commons.resources.remove_from_emoji_list
 import com.vitorpamplona.amethyst.commons.search.EmojiSearch
 import com.vitorpamplona.amethyst.commons.ui.components.ShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.observeShown
@@ -250,6 +259,7 @@ fun EmojiPackInListToggle(
  * One emoji, large: its `:shortcode:` (what a reader types to use it), the pack it belongs to and
  * who made it, with Copy and Add pack. Opened by tapping an emoji in a pack card or in search.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmojiPreviewDialog(
     emoji: EmojiUrlTag,
@@ -262,75 +272,185 @@ fun EmojiPreviewDialog(
     val clipboard = LocalClipboard.current
     val notice: ShortNotice = rememberShortNotice()
     val scope = rememberCoroutineScope()
+    val canAddToOwnPack = remember(emoji.code) { accountViewModel.isWriteable() && EmojiUrlTag.isValidShortcode(emoji.code) }
+    var showPackPicker by remember(emoji.url) { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.widthIn(max = 360.dp),
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier.widthIn(max = 360.dp),
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            Box(
+                modifier =
+                    Modifier
+                        .size(160.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(160.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
+                AsyncImage(
+                    model = emoji.url,
+                    contentDescription = shortcode,
+                    modifier = Modifier.size(128.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+
+            Text(
+                text = shortcode,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            packNote?.let { PackOrigin(it, accountViewModel, nav, onDismiss) }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            clipboard.setText(shortcode)
+                            notice.show(loadStringRes(Res.string.copied_to_clipboard))
+                        }
+                    },
                 ) {
-                    AsyncImage(
-                        model = emoji.url,
-                        contentDescription = shortcode,
-                        modifier = Modifier.size(128.dp),
-                        contentScale = ContentScale.Fit,
-                    )
+                    Icon(MaterialSymbols.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringRes(Res.string.emoji_copy_shortcode), modifier = Modifier.padding(start = 8.dp))
                 }
 
-                Text(
-                    text = shortcode,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                packNote?.let { PackOrigin(it, accountViewModel, nav, onDismiss) }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                clipboard.setText(shortcode)
-                                notice.show(loadStringRes(Res.string.copied_to_clipboard))
-                            }
-                        },
-                    ) {
-                        Icon(MaterialSymbols.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringRes(Res.string.emoji_copy_shortcode), modifier = Modifier.padding(start = 8.dp))
+                if (packNote != null && packNote.event is EmojiPackEvent) {
+                    EmojiPackInMyList(packNote, accountViewModel) { inList ->
+                        Button(onClick = { toggleEmojiPack(packNote, inList, accountViewModel) }) {
+                            Icon(
+                                symbol = if (inList) MaterialSymbols.Check else MaterialSymbols.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringRes(if (inList) Res.string.emoji_pack_added else Res.string.emoji_pack_add),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
+                }
 
-                    if (packNote != null && packNote.event is EmojiPackEvent) {
-                        EmojiPackInMyList(packNote, accountViewModel) { inList ->
-                            Button(onClick = { toggleEmojiPack(packNote, inList, accountViewModel) }) {
-                                Icon(
-                                    symbol = if (inList) MaterialSymbols.Check else MaterialSymbols.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = stringRes(if (inList) Res.string.emoji_pack_added else Res.string.emoji_pack_add),
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
+                if (canAddToOwnPack) {
+                    if (packNote != null) {
+                        OutlinedButton(onClick = { showPackPicker = !showPackPicker }) {
+                            Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringRes(Res.string.add_to_emoji_list), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    } else {
+                        Button(onClick = { showPackPicker = !showPackPicker }) {
+                            Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(stringRes(Res.string.add_to_emoji_list), modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
             }
+
+            if (showPackPicker && canAddToOwnPack) {
+                AddEmojiToOwnedPackSection(
+                    emoji = emoji,
+                    accountViewModel = accountViewModel,
+                    onAdded = {
+                        scope.launch { notice.show(loadStringRes(Res.string.emoji_pack_added)) }
+                        showPackPicker = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddEmojiToOwnedPackSection(
+    emoji: EmojiUrlTag,
+    accountViewModel: AccountViewModel,
+    onAdded: () -> Unit,
+) {
+    val ownedPacks by accountViewModel.account.ownedEmojiPacks.latestEmojiPacks
+        .collectAsStateWithLifecycle()
+    var newPackName by remember { mutableStateOf("") }
+    val account = accountViewModel.account
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+        if (ownedPacks.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ownedPacks.forEach { pack ->
+                    val title = listTitle(pack.titleOrName(), pack.dTag(), Res.string.kind_emoji_packs)
+                    val alreadyHas = remember(pack, emoji.url) { pack.publicEmojis().any { it.url == emoji.url } }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = !alreadyHas) {
+                                    account.scope.launch(Dispatchers.IO) {
+                                        account.addEmojiToOwnedPack(pack.dTag(), emoji, isPrivate = false)
+                                    }
+                                    onAdded()
+                                }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            symbol = if (alreadyHas) MaterialSymbols.Check else MaterialSymbols.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (alreadyHas) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = newPackName,
+            onValueChange = { newPackName = it },
+            label = { Text(stringRes(Res.string.emoji_pack_name_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(
+            enabled = newPackName.isNotBlank(),
+            modifier = Modifier.align(Alignment.End),
+            onClick = {
+                val title = newPackName.trim()
+                account.scope.launch(Dispatchers.IO) {
+                    account.createOwnedEmojiPackWithEmoji(title, emoji)
+                }
+                newPackName = ""
+                onAdded()
+            },
+        ) {
+            Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringRes(Res.string.new_emoji_pack), modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -420,10 +540,9 @@ fun EmojiPackSheet(
 ) {
     val sheetState = rememberModalSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         val noteEvent by observeNoteEvent<EmojiPackEvent>(packNote, accountViewModel)
         noteEvent?.let { EmojiPackSheetGrid(it, packNote, accountViewModel) }

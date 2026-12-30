@@ -20,7 +20,6 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.note
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,6 +114,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberTextSharer
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
 import com.vitorpamplona.amethyst.commons.ui.layouts.FloatingTabPillShape
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
@@ -377,31 +377,26 @@ private fun RenderMainPopup(
     onWantsToEditDraft: () -> Unit,
     showQuoteTextDialog: MutableState<Boolean>? = null,
 ) {
-    Popup(onDismissRequest = onDismiss, alignment = Alignment.Center) {
-        val display = LocalDisplaySettings.current
-        val floating = display.modernFloatingBars
-        val translucent = display.modernTranslucentBlur
-        val scheme = MaterialTheme.colorScheme
-        val backgroundColor =
-            when {
-                translucent -> scheme.surfaceContainerHigh.copy(alpha = 0.88f)
-                scheme.isLight -> scheme.primary
-                else -> scheme.secondaryButtonBackground
-            }
-        val contentColor = if (translucent) scheme.onSurface else Color.White
-        val border =
-            if (translucent) {
-                val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-                BorderStroke(0.5.dp, rim)
-            } else {
-                null
-            }
-
-        Card(
-            modifier = if (translucent) Modifier else QuickActionPopupShadow,
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+    if (translucent) {
+        InWindowGlassDialog(
+            onDismiss = onDismiss,
             shape = if (floating) FloatingTabPillShape else SmallestBorder,
-            colors = CardDefaults.cardColors(containerColor = backgroundColor, contentColor = contentColor),
-            border = border,
+        ) {
+            CardBody(accountViewModel, note, onDismiss, showBlockAlertDialog, showDeleteAlertDialog, showReportDialog, onWantsToEditDraft, showQuoteTextDialog)
+        }
+        return
+    }
+
+    Popup(onDismissRequest = onDismiss, alignment = Alignment.Center) {
+        val scheme = MaterialTheme.colorScheme
+        val backgroundColor = if (scheme.isLight) scheme.primary else scheme.secondaryButtonBackground
+        Card(
+            modifier = QuickActionPopupShadow,
+            shape = if (floating) FloatingTabPillShape else SmallestBorder,
+            colors = CardDefaults.cardColors(containerColor = backgroundColor, contentColor = Color.White),
         ) {
             CardBody(accountViewModel, note, onDismiss, showBlockAlertDialog, showDeleteAlertDialog, showReportDialog, onWantsToEditDraft, showQuoteTextDialog)
         }

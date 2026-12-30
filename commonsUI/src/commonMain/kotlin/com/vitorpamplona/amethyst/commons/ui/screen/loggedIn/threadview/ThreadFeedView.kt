@@ -22,6 +22,8 @@
 
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -689,10 +691,17 @@ fun RenderThreadFeed(
         }
 
     var activeQuoteHighlight by remember(noteId) { mutableStateOf<Pair<HexKey, String>?>(null) }
+    var quotePulseActive by remember(noteId) { mutableStateOf(false) }
     LaunchedEffect(activeQuoteHighlight) {
         if (activeQuoteHighlight != null) {
-            delay(4_000L)
+            // Telegram-style hold then smooth fade-out (~1.8s hold + 600ms fade).
+            quotePulseActive = true
+            delay(1_800L)
+            quotePulseActive = false
+            delay(650L)
             activeQuoteHighlight = null
+        } else {
+            quotePulseActive = false
         }
     }
     val onQuoteJump: (HexKey, String) -> Unit =
@@ -702,7 +711,7 @@ fun RenderThreadFeed(
                 viewModel.scrollToNote(parentId)
             }
         }
-    val quoteHighlightBg = scheme.primary.copy(alpha = 0.14f).compositeOver(scheme.background)
+    val quoteHighlightBg = scheme.primary.copy(alpha = 0.20f).compositeOver(scheme.background)
 
     CompositionLocalProvider(LocalQuoteJump provides onQuoteJump) {
         LazyColumn(
@@ -783,16 +792,21 @@ fun RenderThreadFeed(
                         )
                     }
 
-                val targetBackground =
+                val restingBackground =
                     when {
-                        quoteHit != null -> quoteHighlightBg
                         item.idHex == noteId && display.threadFocusedHighlightEnabled -> selectedNoteColor
                         isOwn && display.threadOwnHighlightEnabled -> ownNoteColor
                         else -> Color.Transparent
                     }
+                val targetBackground = if (quoteHit != null && quotePulseActive) quoteHighlightBg else restingBackground
+                val animatedBackground by animateColorAsState(
+                    targetValue = targetBackground,
+                    animationSpec = tween(durationMillis = if (quotePulseActive) 220 else 600),
+                    label = "quoteJumpHighlight",
+                )
                 val background =
-                    if (targetBackground != Color.Transparent) {
-                        remember(item.idHex) { mutableStateOf(targetBackground) }.also { it.value = targetBackground }
+                    if (quoteHit != null || restingBackground != Color.Transparent) {
+                        remember(item.idHex) { mutableStateOf(animatedBackground) }.also { it.value = animatedBackground }
                     } else {
                         null
                     }
@@ -808,9 +822,9 @@ fun RenderThreadFeed(
                             NoteMaster(
                                 baseNote = item,
                                 modifier = modifier,
-                                // Keep root un-tinted by default, but honor an explicit opened-post color when opening the root directly.
+                                // Keep root un-tinted by default, but honor quote jumps and explicit opened-post color.
                                 parentBackgroundColor =
-                                    if ((item.idHex == noteId && display.threadFocusedHighlightEnabled && display.threadFocusedPostColor != null) || (isOwn && display.threadOwnHighlightEnabled && item.idHex != noteId)) {
+                                    if (quoteHit != null || (item.idHex == noteId && display.threadFocusedHighlightEnabled && display.threadFocusedPostColor != null) || (isOwn && display.threadOwnHighlightEnabled && item.idHex != noteId)) {
                                         background
                                     } else {
                                         null

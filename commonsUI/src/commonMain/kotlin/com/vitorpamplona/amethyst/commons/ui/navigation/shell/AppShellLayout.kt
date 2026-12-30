@@ -35,7 +35,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.VerticalDivider
@@ -79,6 +78,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.layouts.DockStripWidth
 import com.vitorpamplona.amethyst.commons.ui.layouts.DrawerWidthRange
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalTitleBarOverlay
@@ -262,12 +262,9 @@ fun AppShellLayout(
 
     // Sheet content
     if (openAccountSwitcherBottomSheet) {
-        val translucentSheet = LocalDisplaySettings.current.modernTranslucentBlur
-        val scheme = MaterialTheme.colorScheme
-        ModalBottomSheet(
-            onDismissRequest = dismissSheet,
+        InWindowGlassBottomSheet(
+            onDismiss = dismissSheet,
             sheetState = sheetState,
-            containerColor = if (translucentSheet) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerLow,
         ) {
             accountSwitcherContent(pendingAfterSwitchRoute, dismissSheet)
         }

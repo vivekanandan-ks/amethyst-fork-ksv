@@ -20,7 +20,6 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -42,30 +41,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.theme.Font12SP
 import com.vitorpamplona.amethyst.commons.ui.theme.Font14SP
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20Modifier
-import com.vitorpamplona.amethyst.commons.ui.theme.isLight
-
-@Composable
-private fun dialogSurfaceColors(): Pair<Color, BorderStroke?> {
-    val translucent = LocalDisplaySettings.current.modernTranslucentBlur
-    val scheme = MaterialTheme.colorScheme
-    if (!translucent) return scheme.surfaceContainerHigh to null
-    val rimColor = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
-    return scheme.surfaceContainerHigh.copy(alpha = 0.88f) to BorderStroke(0.5.dp, rimColor)
-}
 
 @Composable
 fun M3ActionDialog(
@@ -73,31 +61,27 @@ fun M3ActionDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val (containerColor, border) = dialogSurfaceColors()
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = containerColor,
-            border = border,
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .padding(vertical = 20.dp)
+                    .keyboardVerticalScroll(rememberScrollState()),
         ) {
-            Column(
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier =
                     Modifier
-                        .padding(vertical = 20.dp)
-                        .keyboardVerticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-                content()
-            }
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            content()
         }
     }
 }
@@ -117,27 +101,23 @@ fun M3LazyActionDialog(
     listModifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    val (containerColor, border) = dialogSurfaceColors()
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = containerColor,
-            border = border,
-        ) {
-            Column(modifier = Modifier.padding(vertical = 20.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                )
-                header?.invoke(this)
-                LazyColumn(state = listState, modifier = Modifier.weight(1f, fill = false).then(listModifier)) { content() }
-            }
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(modifier = Modifier.padding(vertical = 20.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            header?.invoke(this)
+            LazyColumn(state = listState, modifier = Modifier.weight(1f, fill = false).then(listModifier)) { content() }
         }
     }
 }

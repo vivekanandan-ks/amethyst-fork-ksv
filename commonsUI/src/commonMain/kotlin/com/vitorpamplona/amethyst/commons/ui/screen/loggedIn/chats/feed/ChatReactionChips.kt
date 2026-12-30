@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -434,7 +435,10 @@ private fun ChipContentRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun ChipReactionGlyph(reactionType: String) {
+internal fun ChipReactionGlyph(
+    reactionType: String,
+    fontSize: TextUnit = ChipGlyphFontSize,
+) {
     // A bare `:shortcode:` (its event had no emoji tag) has no image: it falls to the text branch.
     val renderable =
         remember(reactionType) {
@@ -444,27 +448,27 @@ internal fun ChipReactionGlyph(reactionType: String) {
         InLineIconRenderer(
             renderable,
             style = SpanStyle(color = MaterialTheme.colorScheme.onBackground),
-            fontSize = ChipGlyphFontSize,
+            fontSize = fontSize,
             maxLines = 1,
         )
     } else {
         when (reactionType) {
             "+" -> {
-                LikedIcon(Size14Modifier)
+                LikedIcon(Modifier.size((fontSize.value + 1f).dp))
             }
 
             "-" -> {
-                Text(text = "👎", fontFamily = EmojiFontFamily, fontSize = ChipGlyphFontSize, maxLines = 1)
+                Text(text = "👎", fontFamily = EmojiFontFamily, fontSize = fontSize, maxLines = 1)
             }
 
             else -> {
                 if (EmojiCoder.isCoded(reactionType)) {
-                    AnimatedBorderTextCornerRadius(reactionType, fontSize = ChipGlyphFontSize)
+                    AnimatedBorderTextCornerRadius(reactionType, fontSize = fontSize)
                 } else {
                     Text(
                         text = reactionType,
                         fontFamily = if (reactionType.startsWith(":")) null else EmojiFontFamily,
-                        fontSize = ChipGlyphFontSize,
+                        fontSize = fontSize,
                         maxLines = 1,
                     )
                 }

@@ -4347,6 +4347,11 @@ class Account(
         image: String? = null,
     ) = ownedEmojiPacks.createPack(title, description, image, this)
 
+    suspend fun createOwnedEmojiPackWithEmoji(
+        title: String,
+        emoji: EmojiUrlTag,
+    ) = ownedEmojiPacks.createPackWithEmoji(title, emoji, this)
+
     suspend fun updateOwnedEmojiPackMetadata(
         dTag: String,
         newTitle: String,
