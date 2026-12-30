@@ -14028,4 +14028,16 @@
     <string name="modern_show_post_reactions_description">Показывать плашки с эмодзи реакций прямо над строкой действий каждого поста</string>
     <string name="quick_action_quote_text">Цитировать текст</string>
     <string name="quote_select_text_hint">Выделите текст для цитирования</string>
+    <string name="modern_blur_intensity">Интенсивность размытия</string>
+    <string name="modern_blur_intensity_description">Настроить силу матового размытия для полупрозрачных панелей и всплывающих окон</string>
+    <string name="emoji_added_in_packs">Добавлено в %1$d/%2$d</string>
+    <string name="messages_tab_personal">Личные</string>
+    <string name="messages_tab_all_groups">Все группы</string>
+    <string name="messages_tab_requests">Запросы</string>
+    <string name="messages_tab_personal_hint">Личные сообщения 1 на 1</string>
+    <string name="messages_tab_all_groups_hint">Групповые DM, Marmot, NIP-29, публичные, Concord, cordn, геохеш и временные чаты</string>
+    <string name="messages_tab_requests_hint">Непринятые запросы и ожидающие приглашения</string>
+    <string name="messages_tab_archived_hint">Архивированные чаты Marmot</string>
+    <string name="clear_quote">Убрать цитату</string>
+    <string name="scroll_to_bottom">ÐÑÐ¾ÐºÑÑÑÐ¸ÑÑ Ð²Ð½Ð¸Ð·</string>
 </resources>

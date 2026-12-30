@@ -431,6 +431,7 @@ private fun AppNavigation(
 
         val display = LocalDisplaySettings.current
         val appHazeState = if (display.modernTranslucentBlur && !display.performanceMode) rememberHazeState() else null
+        SideEffect { overlayHost.hasBackdrop = appHazeState != null }
 
         // A Ctrl/Cmd-click opens what it reaches in the background (tabs and windows layouts).
         Box(Modifier.fillMaxSize().openInBackgroundOnModifiedClick(nav)) {

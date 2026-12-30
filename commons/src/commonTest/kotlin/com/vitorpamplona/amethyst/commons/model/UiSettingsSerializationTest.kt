@@ -70,6 +70,7 @@ class UiSettingsSerializationTest {
                 modernFloatingToasts = false,
                 modernAnimatedTabs = false,
                 modernShowPostReactions = false,
+                modernBlurRadiusDp = 32f,
             )
 
         val json = JsonMapper.toJson(settings)

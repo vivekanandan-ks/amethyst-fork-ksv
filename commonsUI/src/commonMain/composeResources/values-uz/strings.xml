@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Har bir postning amal satri ustida reaksiya emoji tugmalarini ko'rsatish</string>
     <string name="quick_action_quote_text">Matndan iqtibos</string>
     <string name="quote_select_text_hint">Iqtibos uchun matnni tanlang</string>
+    <string name="modern_blur_intensity">Xiralashtirish kuchi</string>
+    <string name="modern_blur_intensity_description">Shaffof panellar va qalqib chiquvchi oynalar uchun xiralashtirish kuchini sozlash</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d ga qo'shildi</string>
+    <string name="messages_tab_personal">Shaxsiy</string>
+    <string name="messages_tab_all_groups">Barcha guruhlar</string>
+    <string name="messages_tab_requests">So'rovlar</string>
+    <string name="messages_tab_personal_hint">1 ga 1 shaxsiy xabarlar</string>
+    <string name="messages_tab_all_groups_hint">Guruh DM, Marmot, NIP-29, ommaviy, Concord, cordn, geohash va vaqtinchalik chatlar</string>
+    <string name="messages_tab_requests_hint">Qabul qilinmagan xabar so'rovlari va kutilayotgan takliflar</string>
+    <string name="messages_tab_archived_hint">Arxivlangan Marmot chatlari</string>
+    <string name="clear_quote">Iqtibosni tozalash</string>
+    <string name="scroll_to_bottom">Pastga aylantirish</string>
 </resources>

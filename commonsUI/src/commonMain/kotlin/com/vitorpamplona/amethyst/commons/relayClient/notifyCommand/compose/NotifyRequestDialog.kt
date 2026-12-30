@@ -20,11 +20,16 @@
  */
 package com.vitorpamplona.amethyst.commons.relayClient.notifyCommand.compose
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +41,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.EmptyTagList
@@ -43,6 +50,8 @@ import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.error_dialog_button_ok
 import com.vitorpamplona.amethyst.commons.resources.notify_block_relay
 import com.vitorpamplona.amethyst.commons.ui.components.TranslatableRichTextViewer
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.rememberExtendedNav
 import com.vitorpamplona.amethyst.commons.ui.stringRes
@@ -64,47 +73,41 @@ fun NotifyRequestDialog(
      */
     onBlockRelay: (() -> Unit)? = null,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            val defaultBackground = MaterialTheme.colorScheme.background
-            val background = remember { mutableStateOf(defaultBackground) }
+    val useGlass = canUseInWindowGlassOverlay()
+    val defaultBackground = MaterialTheme.colorScheme.background
+    val background = remember(useGlass, defaultBackground) { mutableStateOf(if (useGlass) Color.Transparent else defaultBackground) }
 
-            TranslatableRichTextViewer(
-                content = textContent,
-                canPreview = true,
-                quotesLeft = 1,
-                modifier = Modifier.fillMaxWidth(),
-                tags = EmptyTagList,
-                backgroundColor = background,
-                id = textContent,
-                callbackUri = null,
-                accountViewModel = accountViewModel,
-                nav = rememberExtendedNav(nav, onDismiss),
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = buttonColors,
-                contentPadding = PaddingValues(horizontal = Size16dp),
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.headlineSmall)
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        symbol = MaterialSymbols.Done,
-                        contentDescription = null,
-                    )
-                    Spacer(StdHorzSpacer)
-                    Text(stringRes(Res.string.error_dialog_button_ok))
-                }
+                TranslatableRichTextViewer(
+                    content = textContent,
+                    canPreview = true,
+                    quotesLeft = 1,
+                    modifier = Modifier.fillMaxWidth(),
+                    tags = EmptyTagList,
+                    backgroundColor = background,
+                    id = textContent,
+                    callbackUri = null,
+                    accountViewModel = accountViewModel,
+                    nav = rememberExtendedNav(nav, onDismiss),
+                )
             }
-        },
-        dismissButton =
-            onBlockRelay?.let {
-                {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = if (onBlockRelay != null) Arrangement.SpaceBetween else Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                onBlockRelay?.let {
                     TextButton(
                         onClick = it,
                         contentPadding = PaddingValues(horizontal = Size16dp),
@@ -125,6 +128,23 @@ fun NotifyRequestDialog(
                         }
                     }
                 }
-            },
-    )
+                Button(
+                    onClick = onDismiss,
+                    colors = buttonColors,
+                    contentPadding = PaddingValues(horizontal = Size16dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            symbol = MaterialSymbols.Done,
+                            contentDescription = null,
+                        )
+                        Spacer(StdHorzSpacer)
+                        Text(stringRes(Res.string.error_dialog_button_ok))
+                    }
+                }
+            }
+        }
+    }
 }

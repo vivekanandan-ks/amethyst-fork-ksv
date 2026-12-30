@@ -35,17 +35,17 @@ import androidx.compose.ui.unit.dp
 
 // Chat bubble corners — the single source of truth for every front end. The
 // small 4dp corner is the "tail" pointing at the author's side. A grouped run
-// reads as one continuous unit: full rounding only at the very top and bottom
-// of the group, edges that touch a neighboring message of the same run stay
-// sharp (Top = visually first / oldest, Bottom = visually last).
+// reads as one continuous unit: outer-side corners stay rounded (18dp) and only
+// the author-side edges touching a neighboring message tighten to 6dp
+// (Top = visually first / oldest, Bottom = visually last).
 val ChatBubbleShapeMe = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
-val ChatBubbleShapeMeTop = RoundedCornerShape(18.dp, 18.dp, 6.dp, 6.dp)
-val ChatBubbleShapeMeMiddle = RoundedCornerShape(6.dp, 6.dp, 6.dp, 6.dp)
-val ChatBubbleShapeMeBottom = RoundedCornerShape(6.dp, 6.dp, 4.dp, 18.dp)
-val ChatBubbleShapeThem = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp)
-val ChatBubbleShapeThemTop = RoundedCornerShape(4.dp, 18.dp, 6.dp, 6.dp)
-val ChatBubbleShapeThemMiddle = RoundedCornerShape(6.dp, 6.dp, 6.dp, 6.dp)
-val ChatBubbleShapeThemBottom = RoundedCornerShape(6.dp, 6.dp, 18.dp, 18.dp)
+val ChatBubbleShapeMeTop = RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp)
+val ChatBubbleShapeMeMiddle = RoundedCornerShape(18.dp, 6.dp, 6.dp, 18.dp)
+val ChatBubbleShapeMeBottom = RoundedCornerShape(18.dp, 6.dp, 4.dp, 18.dp)
+val ChatBubbleShapeThem = RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+val ChatBubbleShapeThemTop = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
+val ChatBubbleShapeThemMiddle = RoundedCornerShape(6.dp, 18.dp, 18.dp, 6.dp)
+val ChatBubbleShapeThemBottom = RoundedCornerShape(6.dp, 18.dp, 18.dp, 4.dp)
 
 // Chat bubble modifiers
 

@@ -14028,4 +14028,16 @@
     <string name="modern_show_post_reactions_description">Zobrazovat pilulky s emoji reakcemi přímo nad řádkem akcí u každého příspěvku</string>
     <string name="quick_action_quote_text">Citovat text</string>
     <string name="quote_select_text_hint">Vyberte text k citaci</string>
+    <string name="modern_blur_intensity">Intenzita rozostření</string>
+    <string name="modern_blur_intensity_description">Upravit sílu matného rozostření průhledných lišt a vyskakovacích oken</string>
+    <string name="emoji_added_in_packs">Přidáno v %1$d/%2$d</string>
+    <string name="messages_tab_personal">Osobní</string>
+    <string name="messages_tab_all_groups">Všechny skupiny</string>
+    <string name="messages_tab_requests">Žádosti</string>
+    <string name="messages_tab_personal_hint">Soukromé zprávy 1 na 1</string>
+    <string name="messages_tab_all_groups_hint">Skupinové DM, Marmot, NIP-29, veřejné, Concord, cordn, geohash a dočasné chaty</string>
+    <string name="messages_tab_requests_hint">Nepřijaté žádosti o zprávy a čekající pozvánky</string>
+    <string name="messages_tab_archived_hint">Archivované chaty Marmot</string>
+    <string name="clear_quote">Vymazat citaci</string>
+    <string name="scroll_to_bottom">Posunout dolÅ¯</string>
 </resources>

@@ -43,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -76,21 +77,25 @@ import com.vitorpamplona.amethyst.commons.ui.actions.uploads.SelectFromGallery
 import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.components.rememberEnterSendsMessage
 import com.vitorpamplona.amethyst.commons.ui.components.rememberLongNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
+import com.vitorpamplona.amethyst.commons.ui.components.sendOnEnter
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsMarmotGroup
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsOneOnOne
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.rememberChatComposerFocus
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.CreateMarmotPollSheet
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.MarmotFileSender
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.marmotGroup.send.MarmotFileUploader
@@ -177,67 +182,75 @@ fun MarmotGroupChatView(
     val reInitialized by chatroom.isReInitialized.collectAsStateWithLifecycle()
     val gate = outboundGate
 
-    ChatOverlayContainer(
-        bottomOverlay = {
-            // A member's post-quantum key changed or vanished: high severity, above the composer.
-            MarmotPqAlertBanner(nostrGroupId, accountViewModel, nav)
-            if (reInitialized) {
-                // A ReInit ended the group and this client does not follow it: frozen, history kept.
-                MarmotGroupNoticeRow(stringRes(Res.string.marmot_group_composer_reinitialized))
-            } else if (awaitingReinvite) {
-                MarmotGroupNoticeRow(stringRes(Res.string.marmot_awaiting_reinvite))
-            } else if (gate != null) {
-                MarmotGroupClosedComposer(gate)
-            } else {
-                if (isOutOfSync) {
-                    MarmotOutOfSyncBanner(nostrGroupId, accountViewModel)
+    val replyBridge = remember(newMessageModel) { ChatComposerReplyBridge() }
+    val onQuotePrefill =
+        remember(newMessageModel, replyBridge) {
+            { note: Note, md: String ->
+                newMessageModel.reply(note)
+                replyBridge.applyQuote(newMessageModel.message, note, md)
+            }
+        }
+    CompositionLocalProvider(
+        LocalChatComposerReplyBridge provides replyBridge,
+        LocalChatQuotePrefill provides onQuotePrefill,
+    ) {
+        ChatOverlayContainer(
+            bottomOverlay = {
+                // A member's post-quantum key changed or vanished: high severity, above the composer.
+                MarmotPqAlertBanner(nostrGroupId, accountViewModel, nav)
+                if (reInitialized) {
+                    // A ReInit ended the group and this client does not follow it: frozen, history kept.
+                    MarmotGroupNoticeRow(stringRes(Res.string.marmot_group_composer_reinitialized))
+                } else if (awaitingReinvite) {
+                    MarmotGroupNoticeRow(stringRes(Res.string.marmot_awaiting_reinvite))
+                } else if (gate != null) {
+                    MarmotGroupClosedComposer(gate)
+                } else {
+                    if (isOutOfSync) {
+                        MarmotOutOfSyncBanner(nostrGroupId, accountViewModel)
+                    }
+                    MarmotGroupMessageComposer(
+                        nostrGroupId = nostrGroupId,
+                        newMessageModel = newMessageModel,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                        onMessageSent = {
+                            feedViewModel.feedState.sendToTop()
+                        },
+                    )
                 }
-                MarmotGroupMessageComposer(
-                    nostrGroupId = nostrGroupId,
-                    newMessageModel = newMessageModel,
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
+            // An unnamed group of two (White Noise's direct messages) is a 1:1 chat: drop the other
+            // person's name and picture from every bubble, as a NIP-17 conversation does. A named
+            // group is a group however few joined it yet, and its bubbles say who wrote them like
+            // cordn's and Concord's do (the first of a run of one author's messages only). Zero
+            // members means not loaded yet, so keep them.
+            val memberCount by chatroom.memberCount.collectAsStateWithLifecycle()
+            val groupName by chatroom.displayName.collectAsStateWithLifecycle()
+            CompositionLocalProvider(
+                LocalChatIsOneOnOne provides (memberCount in 1..2 && groupName.isNullOrBlank()),
+                LocalChatIsMarmotGroup provides true,
+            ) {
+                RefreshingChatroomFeedView(
+                    feedContentState = feedViewModel.feedState,
                     accountViewModel = accountViewModel,
                     nav = nav,
-                    onMessageSent = {
-                        feedViewModel.feedState.sendToTop()
+                    routeForLastRead = marmotGroupLastReadRoute(nostrGroupId),
+                    onWantsToReply = { note ->
+                        newMessageModel.reply(note)
+                        replyBridge.requestFocus()
                     },
+                    onWantsToEditDraft = { },
+                    onWantsToEditChatMessage = { note -> newMessageModel.editMarmotMessage(note) },
+                    // kind:1210 rows sit in the conversation in order but are
+                    // group-state captions rather than messages, so they get their
+                    // own centered style instead of a bubble.
+                    rowRenderer = remember(accountViewModel) { MarmotSystemRowRenderer(accountViewModel) },
+                    contentPadding = listContentPadding,
+                    dayIndicatorTopOffset = dayIndicatorTopOffset,
                 )
             }
-        },
-    ) { listContentPadding, dayIndicatorTopOffset ->
-        // An unnamed group of two (White Noise's direct messages) is a 1:1 chat: drop the other
-        // person's name and picture from every bubble, as a NIP-17 conversation does. A named
-        // group is a group however few joined it yet, and its bubbles say who wrote them like
-        // cordn's and Concord's do (the first of a run of one author's messages only). Zero
-        // members means not loaded yet, so keep them.
-        val memberCount by chatroom.memberCount.collectAsStateWithLifecycle()
-        val groupName by chatroom.displayName.collectAsStateWithLifecycle()
-        val onQuotePrefill =
-            remember(newMessageModel) {
-                { note: Note, md: String ->
-                    newMessageModel.reply(note)
-                    appendChatQuote(newMessageModel.message, md)
-                }
-            }
-        CompositionLocalProvider(
-            LocalChatIsOneOnOne provides (memberCount in 1..2 && groupName.isNullOrBlank()),
-            LocalChatIsMarmotGroup provides true,
-            LocalChatQuotePrefill provides onQuotePrefill,
-        ) {
-            RefreshingChatroomFeedView(
-                feedContentState = feedViewModel.feedState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                routeForLastRead = marmotGroupLastReadRoute(nostrGroupId),
-                onWantsToReply = { note -> newMessageModel.reply(note) },
-                onWantsToEditDraft = { },
-                onWantsToEditChatMessage = { note -> newMessageModel.editMarmotMessage(note) },
-                // kind:1210 rows sit in the conversation in order but are
-                // group-state captions rather than messages, so they get their
-                // own centered style instead of a bubble.
-                rowRenderer = remember(accountViewModel) { MarmotSystemRowRenderer(accountViewModel) },
-                contentPadding = listContentPadding,
-                dayIndicatorTopOffset = dayIndicatorTopOffset,
-            )
         }
     }
 }
@@ -311,8 +324,34 @@ fun MarmotGroupMessageComposer(
             )
         }
 
+        val enterSends = rememberEnterSendsMessage()
+        val send: () -> Unit = {
+            if (!accountViewModel.refusesSecretKey(newMessageModel.message.text)) {
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        newMessageModel.sendPost()
+                        onMessageSent()
+                    } catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        launch(Dispatchers.Main) {
+                            shortNotice.show("Failed to send message: ${e.message}")
+                        }
+                    }
+                }
+            }
+        }
         val display = LocalDisplaySettings.current
         val modernField = display.modernFloatingBars || display.modernTranslucentBlur
+        val replyBridge = LocalChatComposerReplyBridge.current
+        val focusRequester = rememberChatComposerFocus(newMessageModel.replyTo.value)
+        DisposableEffect(replyBridge, newMessageModel.message) {
+            replyBridge?.messageField = newMessageModel.message
+            onDispose {
+                if (replyBridge?.messageField === newMessageModel.message) {
+                    replyBridge.messageField = null
+                }
+            }
+        }
         ThinPaddingTextField(
             state = newMessageModel.message,
             onTextChanged = { newMessageModel.onMessageChanged() },
@@ -323,7 +362,13 @@ fun MarmotGroupMessageComposer(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
+                    .focusRequester(focusRequester)
+                    .sendOnEnter(
+                        enabled = enterSends,
+                        isActive = { canPost },
+                        onSend = send,
+                        isComposing = { newMessageModel.message.composition != null },
+                    ).let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             shape = EditFieldBorder,
             placeholder = {
                 Text(
@@ -342,20 +387,8 @@ fun MarmotGroupMessageComposer(
                 ThinSendButton(
                     isActive = canPost,
                     modifier = EditFieldTrailingIconModifier,
-                ) {
-                    if (accountViewModel.refusesSecretKey(newMessageModel.message.text)) return@ThinSendButton
-                    scope.launch(Dispatchers.IO) {
-                        try {
-                            newMessageModel.sendPost()
-                            onMessageSent()
-                        } catch (e: Exception) {
-                            currentCoroutineContext().ensureActive()
-                            launch(Dispatchers.Main) {
-                                shortNotice.show("Failed to send message: ${e.message}")
-                            }
-                        }
-                    }
-                }
+                    onClick = send,
+                )
             },
             colors =
                 if (modernField) {

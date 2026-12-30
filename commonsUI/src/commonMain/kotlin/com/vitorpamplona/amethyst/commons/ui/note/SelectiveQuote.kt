@@ -121,6 +121,22 @@ internal fun splitMarkdownQuotes(content: String): List<QuoteBlockSegment> {
 }
 
 /**
+ * Removes Markdown `>` quote blocks inside a nested reply preview so quotes stay single-level
+ * and readable; if the entire message is quoted, unwraps the `>` markers instead of blanking it.
+ */
+internal fun stripQuotesForInnerPreview(content: String): String {
+    if (!content.contains('>')) return content
+    val segments = splitMarkdownQuotes(content)
+    if (segments.none { it.isQuote }) return content
+    val nonQuoted =
+        segments
+            .filter { !it.isQuote }
+            .joinToString("\n") { it.text.trim('\n') }
+            .trim()
+    return nonQuoted.ifEmpty { segments.joinToString("\n") { it.text }.trim() }
+}
+
+/**
  * Finds case-insensitive matches for [query] in [text] while treating runs of whitespace
  * (including line breaks) as equivalent so multi-line `>` quotes match wrapped source text.
  */
@@ -267,8 +283,8 @@ fun QuoteTextSelectionDialog(
                     TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                        focusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
-                        unfocusedContainerColor = scheme.surfaceContainer.copy(alpha = if (translucent) 0.65f else 1f),
+                        focusedContainerColor = if (translucent) scheme.onSurface.copy(alpha = 0.06f) else scheme.surfaceContainer,
+                        unfocusedContainerColor = if (translucent) scheme.onSurface.copy(alpha = 0.06f) else scheme.surfaceContainer,
                     ),
             )
             Row(

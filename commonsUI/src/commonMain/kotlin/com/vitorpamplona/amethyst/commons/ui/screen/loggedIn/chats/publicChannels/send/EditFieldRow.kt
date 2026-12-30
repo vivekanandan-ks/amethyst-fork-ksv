@@ -32,9 +32,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDirection
@@ -58,11 +60,15 @@ import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.components.rememberEnterSendsMessage
+import com.vitorpamplona.amethyst.commons.ui.components.sendOnEnter
 import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.slashCommands.ShowSlashCommandSuggestions
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.rememberChatComposerFocus
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.DisplayReplyingToNote
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.text.MentionPreservingInputTransformation
@@ -179,8 +185,19 @@ fun EditFieldRow(
         // Client-side throttle for the Buzz kind-20002 typing heartbeat (below).
         val lastTypingSecs = remember { longArrayOf(0L) }
 
+        val enterSends = rememberEnterSendsMessage()
         val display = LocalDisplaySettings.current
         val modernField = display.modernFloatingBars || display.modernTranslucentBlur
+        val replyBridge = LocalChatComposerReplyBridge.current
+        val focusRequester = rememberChatComposerFocus(channelScreenModel.replyTo.value)
+        DisposableEffect(replyBridge, channelScreenModel.message) {
+            replyBridge?.messageField = channelScreenModel.message
+            onDispose {
+                if (replyBridge?.messageField === channelScreenModel.message) {
+                    replyBridge.messageField = null
+                }
+            }
+        }
         ThinPaddingTextField(
             state = channelScreenModel.message,
             onTextChanged = {
@@ -210,7 +227,13 @@ fun EditFieldRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
+                    .focusRequester(focusRequester)
+                    .sendOnEnter(
+                        enabled = enterSends,
+                        isActive = { channelScreenModel.message.text.isNotBlank() && !channelScreenModel.isUploadingImage },
+                        onSend = { channelScreenModel.sendPost(onSendNewMessage) },
+                        isComposing = { channelScreenModel.message.composition != null },
+                    ).let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             placeholder = {
                 Text(
                     text = stringRes(Res.string.chat_composer_hint),

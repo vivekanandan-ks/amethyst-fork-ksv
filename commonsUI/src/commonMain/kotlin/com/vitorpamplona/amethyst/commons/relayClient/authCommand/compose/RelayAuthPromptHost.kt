@@ -30,10 +30,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -101,6 +100,7 @@ import com.vitorpamplona.amethyst.commons.resources.relay_auth_why_thread_with
 import com.vitorpamplona.amethyst.commons.resources.settings
 import com.vitorpamplona.amethyst.commons.ui.components.RobohashFallbackAsyncImage
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ClickableUserPicture
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
@@ -325,25 +325,30 @@ internal fun RelayAuthPromptLayout(
                 .toDp()
         }
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        icon = if (windowHeight >= MIN_HEIGHT_FOR_ICON) icon else null,
-        title = title,
-        confirmButton = {
-            Column(modifier = Modifier.fillMaxWidth().keyboardVerticalScroll(rememberScrollState())) {
-                // This slot colors its text as a button's.
-                CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        content = reason,
-                    )
-                }
-                actions()
+    InWindowGlassDialog(
+        onDismiss = onDismissRequest,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().keyboardVerticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (windowHeight >= MIN_HEIGHT_FOR_ICON) {
+                icon()
             }
-        },
-    )
+            title()
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = reason,
+                )
+            }
+            actions()
+        }
+    }
 }
 
 /** The answers, the one that ends the prompts first. [onSettings] null hides the settings link. */

@@ -12883,4 +12883,16 @@
     <string name="modern_show_post_reactions_description">Hiển thị các viên emoji biểu cảm ngay phía trên hàng thao tác của mỗi bài đăng</string>
     <string name="quick_action_quote_text">Trích dẫn văn bản</string>
     <string name="quote_select_text_hint">Chọn văn bản để trích dẫn</string>
+    <string name="modern_blur_intensity">Cường độ làm mờ</string>
+    <string name="modern_blur_intensity_description">Điều chỉnh độ mờ sương cho các thanh và cửa sổ bật lên trong mờ</string>
+    <string name="emoji_added_in_packs">Đã thêm vào %1$d/%2$d</string>
+    <string name="messages_tab_personal">Cá nhân</string>
+    <string name="messages_tab_all_groups">Tất cả nhóm</string>
+    <string name="messages_tab_requests">Yêu cầu</string>
+    <string name="messages_tab_personal_hint">Tin nhắn trực tiếp 1-1</string>
+    <string name="messages_tab_all_groups_hint">DM nhóm, Marmot, NIP-29, công khai, Concord, cordn, geohash và phòng tạm thời</string>
+    <string name="messages_tab_requests_hint">Yêu cầu tin nhắn chưa chấp nhận và lời mời đang chờ</string>
+    <string name="messages_tab_archived_hint">Trò chuyện Marmot đã lưu trữ</string>
+    <string name="clear_quote">Xóa trích dẫn</string>
+    <string name="scroll_to_bottom">Cuá»n xuá»ng dÆ°á»i cÃ¹ng</string>
 </resources>

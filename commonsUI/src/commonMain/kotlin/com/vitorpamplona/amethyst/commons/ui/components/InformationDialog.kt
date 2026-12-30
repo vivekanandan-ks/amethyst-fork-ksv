@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +70,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.toasts.ThrowableToastMsg
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.ThrowableToastMsg2
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.ToastSeverity
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import kotlinx.coroutines.launch
 
@@ -124,24 +125,48 @@ fun InformationDialog(
 ) {
     val (symbol, tint) = severity.look()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(symbol = symbol, contentDescription = null, tint = tint, modifier = Modifier.size(32.dp)) },
-        title = { Text(title, textAlign = TextAlign.Center) },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(
+                symbol = symbol,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(32.dp).align(Alignment.CenterHorizontally),
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+            ) {
                 SelectionContainer {
                     Text(textContent, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (moreInfo != null) ErrorDetails(moreInfo)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = buttonColors.containerColor)) {
-                Text(confirmLabel)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = buttonColors.containerColor)) {
+                    Text(confirmLabel)
+                }
             }
-        },
-    )
+        }
+    }
 }
 
 /**

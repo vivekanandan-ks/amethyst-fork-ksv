@@ -24,10 +24,12 @@ import com.vitorpamplona.amethyst.commons.chats.publicChannels.concord.concordCo
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.relayGroup.relayGroupServerHasUnreadFlow
 import com.vitorpamplona.amethyst.commons.model.Account
 import com.vitorpamplona.amethyst.commons.model.Note
+import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.chats.ConcordServerRoomNote
 import com.vitorpamplona.amethyst.commons.model.chats.RelayGroupServerRoomNote
 import com.vitorpamplona.amethyst.commons.model.concord.ConcordChannel
 import com.vitorpamplona.amethyst.commons.model.concordChannelLastReadRoute
+import com.vitorpamplona.amethyst.commons.model.cordnGroups.CordnGroupChatroom
 import com.vitorpamplona.amethyst.commons.model.geohashChat.GeohashChatChannel
 import com.vitorpamplona.amethyst.commons.model.marmotGroupLastReadRoute
 import com.vitorpamplona.amethyst.commons.model.marmotGroups.MarmotGroupChatroom
@@ -37,6 +39,7 @@ import com.vitorpamplona.amethyst.commons.model.relayGroupChannelLastReadRoute
 import com.vitorpamplona.amethyst.commons.model.unreadPrivateChatRoute
 import com.vitorpamplona.quartz.experimental.bitchat.geohash.GeohashChatEvent
 import com.vitorpamplona.quartz.experimental.ephemChat.chat.EphemeralChatEvent
+import com.vitorpamplona.quartz.nip17Dm.base.ChatroomKeyable
 import com.vitorpamplona.quartz.nip28PublicChat.admin.ChannelCreateEvent
 import com.vitorpamplona.quartz.nip28PublicChat.admin.ChannelMetadataEvent
 import com.vitorpamplona.quartz.nip28PublicChat.message.ChannelMessageEvent
@@ -143,7 +146,7 @@ fun rowHasUnread(
  * rows are identified by their gatherer (the channel the note was filed into) rather than by event kind,
  * because a Buzz channel and a Concord channel can both carry a kind-9 message.
  */
-private fun rowLastReadRoute(
+fun rowLastReadRoute(
     row: Note,
     account: Account,
 ): String? {
@@ -177,6 +180,62 @@ private fun rowLastReadRoute(
         // DMs keep their own rule: a room whose newest message is mine counts as read.
         else -> {
             unreadPrivateChatRoute(row.event, account.signer.pubKey, account::isAllHidden)?.first
+        }
+    }
+}
+
+/**
+ * Counts locally cached unread non-self messages newer than [lastReadTime] for one chat row.
+ * Zero extra relay requests; collapsed server rows return 0 so callers fall back to a dot.
+ */
+fun rowLocalUnreadCount(
+    row: Note,
+    lastReadTime: Long,
+    account: Account,
+): Int {
+    if (row is RelayGroupServerRoomNote || row is ConcordServerRoomNote) return 0
+    val me = account.signer.pubKey
+
+    row.inGatherers?.forEach { gatherer ->
+        when (gatherer) {
+            is CordnGroupChatroom -> return gatherer.unreadCount.value
+            is MarmotGroupChatroom -> return gatherer.messages.count { it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime }
+            is RelayGroupChannel -> return gatherer.notes.values().count { it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime }
+            is ConcordChannel -> return gatherer.notes.values().count { it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime }
+            is GeohashChatChannel -> return gatherer.notes.values().count { it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime }
+            else -> Unit
+        }
+    }
+
+    return when (val event = row.event) {
+        is ChannelMessageEvent, is ChannelMetadataEvent, is ChannelCreateEvent -> {
+            val id = publicChatChannelIdOf(event) ?: return 0
+            LocalCache.getPublicChatChannelIfExists(id)?.notes?.values()?.count {
+                it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime
+            } ?: 0
+        }
+
+        is EphemeralChatEvent -> {
+            val roomId = event.roomId() ?: return 0
+            LocalCache.getEphemeralChatChannelIfExists(roomId)?.notes?.values()?.count {
+                it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime
+            } ?: 0
+        }
+
+        is GeohashChatEvent -> {
+            val geohash = event.geohash() ?: return 0
+            LocalCache.getGeohashChannelIfExists(geohash)?.notes?.values()?.count {
+                it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime
+            } ?: 0
+        }
+
+        is ChatroomKeyable -> {
+            val room = account.chatroomList.rooms.get(event.chatroomKey(me)) ?: return 0
+            room.messages.count { it.event != null && it.author?.pubkeyHex != me && (it.createdAt() ?: 0L) > lastReadTime }
+        }
+
+        else -> {
+            0
         }
     }
 }

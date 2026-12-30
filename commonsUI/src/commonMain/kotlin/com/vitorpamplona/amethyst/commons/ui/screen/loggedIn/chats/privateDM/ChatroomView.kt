@@ -68,11 +68,12 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadAddressableNote
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ObserveRelayListForDMsAndDisplayIfNotFound
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatIsMessageRequest
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.observeIsMessageRequest
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.datasource.ChatroomFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.header.DmReportWarningCard
@@ -317,85 +318,93 @@ fun ChatroomViewUI(
     val chatFeeds by accountViewModel.account.chatFeedToggles.applied
         .collectAsStateWithLifecycle()
 
-    ChatOverlayContainer(
-        topBanner = {
-            ObserveRelayListForDMsAndDisplayIfNotFound(accountViewModel, nav)
+    val replyBridge = remember(newPostModel) { ChatComposerReplyBridge() }
+    val onQuotePrefill =
+        remember(newPostModel, replyBridge) {
+            { note: Note, md: String ->
+                newPostModel.reply(note)
+                replyBridge.applyQuote(newPostModel.message, note, md)
+            }
+        }
+    CompositionLocalProvider(
+        LocalChatComposerReplyBridge provides replyBridge,
+        LocalChatQuotePrefill provides onQuotePrefill,
+    ) {
+        ChatOverlayContainer(
+            topBanner = {
+                ObserveRelayListForDMsAndDisplayIfNotFound(accountViewModel, nav)
 
-            DmReportWarningCard(room, accountViewModel, nav)
+                DmReportWarningCard(room, accountViewModel, nav)
 
-            // An empty feed renders no list, so no olderBoundary: the card goes above it.
-            if (feedIsEmpty) gateCard()
-        },
-        bottomOverlay = {
-            // LAST ROW. The composer only sends NIP-17; with NIP-17 off a sent message would be dropped
-            // on arrival, so say so instead of offering to send.
-            if (ChatFeedType.NIP17 in chatFeeds) {
-                PrivateMessageEditFieldRow(
-                    newPostModel,
-                    accountViewModel,
-                    onSendNewMessage = {
-                        scope.launch {
-                            feedViewModel.feedState.sendToTop()
+                // An empty feed renders no list, so no olderBoundary: the card goes above it.
+                if (feedIsEmpty) gateCard()
+            },
+            bottomOverlay = {
+                // LAST ROW. The composer only sends NIP-17; with NIP-17 off a sent message would be dropped
+                // on arrival, so say so instead of offering to send.
+                if (ChatFeedType.NIP17 in chatFeeds) {
+                    PrivateMessageEditFieldRow(
+                        newPostModel,
+                        accountViewModel,
+                        onSendNewMessage = {
+                            scope.launch {
+                                feedViewModel.feedState.sendToTop()
+                            }
+                        },
+                        nav,
+                    )
+                } else {
+                    Nip17OffNotice(
+                        text = stringRes(Res.string.chat_composer_off_with_nip17),
+                        onOpenMessagesSettings = { nav.nav(Route.MessagesSettings) },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
+            CompositionLocalProvider(
+                LocalChatIsMessageRequest provides observeIsMessageRequest(room, accountViewModel),
+            ) {
+                RefreshingChatroomFeedView(
+                    feedContentState = feedViewModel.feedState,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    routeForLastRead = privateChatLastReadRoute(room),
+                    avoidDraft = newPostModel.draftTag,
+                    onWantsToReply = { note ->
+                        newPostModel.reply(note)
+                        replyBridge.requestFocus()
+                    },
+                    onWantsToEditDraft = newPostModel::editFromDraft,
+                    // One status card per protocol at the oldest end. NIP-17's says where loading stopped and
+                    // offers Continue / Keep looking; NIP-04's shows what it's reaching for while it pages and
+                    // crossfades to "All caught up" when it runs dry.
+                    olderBoundary = {
+                        Column {
+                            gateCard()
+                            DmHistoryLoadingCard(nip04Name, "NIP-04", loadingNip04, nip04Status.exhausted, nip04Status.relayCount, nip04Status.stalledCount, nip04Status.reachedBack, nip04Status.relayProgress, ::formatHistoryReachDate)
                         }
                     },
-                    nav,
-                )
-            } else {
-                Nip17OffNotice(
-                    text = stringRes(Res.string.chat_composer_off_with_nip17),
-                    onOpenMessagesSettings = { nav.nav(Route.MessagesSettings) },
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-            }
-        },
-    ) { listContentPadding, dayIndicatorTopOffset ->
-        val onQuotePrefill =
-            remember(newPostModel) {
-                { note: Note, md: String ->
-                    newPostModel.reply(note)
-                    appendChatQuote(newPostModel.message, md)
-                }
-            }
-        CompositionLocalProvider(
-            LocalChatIsMessageRequest provides observeIsMessageRequest(room, accountViewModel),
-            LocalChatQuotePrefill provides onQuotePrefill,
-        ) {
-            RefreshingChatroomFeedView(
-                feedContentState = feedViewModel.feedState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                routeForLastRead = privateChatLastReadRoute(room),
-                avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
-                onWantsToEditDraft = newPostModel::editFromDraft,
-                // One status card per protocol at the oldest end. NIP-17's says where loading stopped and
-                // offers Continue / Keep looking; NIP-04's shows what it's reaching for while it pages and
-                // crossfades to "All caught up" when it runs dry.
-                olderBoundary = {
-                    Column {
-                        gateCard()
-                        DmHistoryLoadingCard(nip04Name, "NIP-04", loadingNip04, nip04Status.exhausted, nip04Status.relayCount, nip04Status.stalledCount, nip04Status.reachedBack, nip04Status.relayProgress, ::formatHistoryReachDate)
-                    }
-                },
-                // Each relay's window-limit marker, placed at its reached cursor (pure UI). Hidden once
-                // both protocols are exhausted.
-                markersInGap =
-                    if (limits.isEmpty()) {
-                        null
-                    } else {
-                        { newer, older -> RelayReachMarkers(limits, newer, older) { syncDetail = it } }
+                    // Each relay's window-limit marker, placed at its reached cursor (pure UI). Hidden once
+                    // both protocols are exhausted.
+                    markersInGap =
+                        if (limits.isEmpty()) {
+                            null
+                        } else {
+                            { newer, older -> RelayReachMarkers(limits, newer, older) { syncDetail = it } }
+                        },
+                    // Hoisted above the list, off viewport visibility so feed reorders don't re-page: NIP-04
+                    // relays pull their next page while their marker is on screen (RelayReachSentinels); NIP-17
+                    // markers only tell the gate whether the reader is looking at them.
+                    sentinels = { items, listState ->
+                        val createdAtAt = { index: Int -> items.getOrNull(index)?.event?.createdAt }
+                        RelayReachSentinels(nip04Limits, listState, createdAtAt)
+                        RelayReachVisibility(nip17Limits, listState, createdAtAt) { nip17MarkersInView = it }
                     },
-                // Hoisted above the list, off viewport visibility so feed reorders don't re-page: NIP-04
-                // relays pull their next page while their marker is on screen (RelayReachSentinels); NIP-17
-                // markers only tell the gate whether the reader is looking at them.
-                sentinels = { items, listState ->
-                    val createdAtAt = { index: Int -> items.getOrNull(index)?.event?.createdAt }
-                    RelayReachSentinels(nip04Limits, listState, createdAtAt)
-                    RelayReachVisibility(nip17Limits, listState, createdAtAt) { nip17MarkersInView = it }
-                },
-                contentPadding = listContentPadding,
-                dayIndicatorTopOffset = dayIndicatorTopOffset,
-            )
+                    contentPadding = listContentPadding,
+                    dayIndicatorTopOffset = dayIndicatorTopOffset,
+                )
+            }
         }
     }
 }

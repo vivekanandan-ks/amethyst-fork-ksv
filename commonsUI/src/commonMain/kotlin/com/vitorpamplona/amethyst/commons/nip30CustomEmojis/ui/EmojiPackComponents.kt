@@ -22,6 +22,7 @@ package com.vitorpamplona.amethyst.commons.nip30CustomEmojis.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,6 +86,7 @@ import com.vitorpamplona.amethyst.commons.relayClient.event.observeNoteEvent
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.add_to_emoji_list
 import com.vitorpamplona.amethyst.commons.resources.copied_to_clipboard
+import com.vitorpamplona.amethyst.commons.resources.emoji_added_in_packs
 import com.vitorpamplona.amethyst.commons.resources.emoji_copy_shortcode
 import com.vitorpamplona.amethyst.commons.resources.emoji_from_pack
 import com.vitorpamplona.amethyst.commons.resources.emoji_pack_add
@@ -268,6 +270,9 @@ fun EmojiPreviewDialog(
     val notice: ShortNotice = rememberShortNotice()
     val scope = rememberCoroutineScope()
     val canAddToOwnPack = remember(emoji.code) { accountViewModel.isWriteable() && EmojiUrlTag.isValidShortcode(emoji.code) }
+    val ownedPacks by accountViewModel.account.ownedEmojiPacks.latestEmojiPacks
+        .collectAsStateWithLifecycle()
+    val addedCount = remember(ownedPacks, emoji.url) { ownedPacks.count { pack -> pack.publicEmojis().any { it.url == emoji.url } } }
     var showPackPicker by remember(emoji.url) { mutableStateOf(false) }
 
     InWindowGlassDialog(
@@ -340,15 +345,22 @@ fun EmojiPreviewDialog(
                 }
 
                 if (canAddToOwnPack) {
+                    val ownPackLabel =
+                        if (ownedPacks.isNotEmpty() && addedCount > 0) {
+                            stringRes(Res.string.emoji_added_in_packs, addedCount, ownedPacks.size)
+                        } else {
+                            stringRes(Res.string.add_to_emoji_list)
+                        }
+                    val ownPackIcon = if (addedCount > 0) MaterialSymbols.Check else MaterialSymbols.Add
                     if (packNote != null) {
                         OutlinedButton(onClick = { showPackPicker = !showPackPicker }) {
-                            Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringRes(Res.string.add_to_emoji_list), modifier = Modifier.padding(start = 8.dp))
+                            Icon(ownPackIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(ownPackLabel, modifier = Modifier.padding(start = 8.dp))
                         }
                     } else {
                         Button(onClick = { showPackPicker = !showPackPicker }) {
-                            Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringRes(Res.string.add_to_emoji_list), modifier = Modifier.padding(start = 8.dp))
+                            Icon(ownPackIcon, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(ownPackLabel, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
@@ -357,7 +369,10 @@ fun EmojiPreviewDialog(
             if (showPackPicker && canAddToOwnPack) {
                 AddEmojiToOwnedPackSection(
                     emoji = emoji,
+                    ownedPacks = ownedPacks,
                     accountViewModel = accountViewModel,
+                    nav = nav,
+                    onDismiss = onDismiss,
                     onAdded = {
                         scope.launch { notice.show(loadStringRes(Res.string.emoji_pack_added)) }
                         showPackPicker = false
@@ -371,11 +386,12 @@ fun EmojiPreviewDialog(
 @Composable
 private fun AddEmojiToOwnedPackSection(
     emoji: EmojiUrlTag,
+    ownedPacks: List<EmojiPackEvent>,
     accountViewModel: AccountViewModel,
+    nav: INav?,
+    onDismiss: () -> Unit,
     onAdded: () -> Unit,
 ) {
-    val ownedPacks by accountViewModel.account.ownedEmojiPacks.latestEmojiPacks
-        .collectAsStateWithLifecycle()
     var newPackName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -425,8 +441,17 @@ private fun AddEmojiToOwnedPackSection(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = !busy, onClick = togglePack)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .combinedClickable(
+                                    enabled = !busy,
+                                    onClick = togglePack,
+                                    onLongClick =
+                                        nav?.let { targetNav ->
+                                            {
+                                                onDismiss()
+                                                targetNav.nav(Route.EmojiPackView(pack.dTag()))
+                                            }
+                                        },
+                                ).padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             text = title,

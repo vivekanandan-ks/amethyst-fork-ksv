@@ -30,11 +30,12 @@ import com.vitorpamplona.amethyst.commons.model.emphChat.EphemeralChatChannel
 import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.ephemChat.LoadEphemeralChatChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.ChannelNewMessageViewModel
@@ -117,31 +118,38 @@ private fun ChannelView(
     WatchLifecycleAndUpdateModel(feedViewModel)
     ChannelFilterAssemblerSubscription(channel, accountViewModel.dataSources().channel, accountViewModel)
 
-    ChatOverlayContainer(
-        bottomOverlay = {
-            EditFieldRow(
-                newPostModel,
-                accountViewModel,
-                onSendNewMessage = feedViewModel.feedState::sendToTop,
-                nav,
-            )
-        },
-    ) { listContentPadding, dayIndicatorTopOffset ->
-        val onQuotePrefill =
-            remember(newPostModel) {
-                { note: Note, md: String ->
-                    newPostModel.reply(note)
-                    appendChatQuote(newPostModel.message, md)
-                }
+    val replyBridge = remember(newPostModel) { ChatComposerReplyBridge() }
+    val onQuotePrefill =
+        remember(newPostModel, replyBridge) {
+            { note: Note, md: String ->
+                newPostModel.reply(note)
+                replyBridge.applyQuote(newPostModel.message, note, md)
             }
-        CompositionLocalProvider(LocalChatQuotePrefill provides onQuotePrefill) {
+        }
+    CompositionLocalProvider(
+        LocalChatComposerReplyBridge provides replyBridge,
+        LocalChatQuotePrefill provides onQuotePrefill,
+    ) {
+        ChatOverlayContainer(
+            bottomOverlay = {
+                EditFieldRow(
+                    newPostModel,
+                    accountViewModel,
+                    onSendNewMessage = feedViewModel.feedState::sendToTop,
+                    nav,
+                )
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
             RefreshingChatroomFeedView(
                 feedContentState = feedViewModel.feedState,
                 accountViewModel = accountViewModel,
                 nav = nav,
                 routeForLastRead = "Channel/${channel.roomId.toKey()}",
                 avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
+                onWantsToReply = { note ->
+                    newPostModel.reply(note)
+                    replyBridge.requestFocus()
+                },
                 onWantsToEditDraft = newPostModel::editFromDraft,
                 collapseOutsideNetwork = ChatRoomVouches.NOBODY,
                 contentPadding = listContentPadding,

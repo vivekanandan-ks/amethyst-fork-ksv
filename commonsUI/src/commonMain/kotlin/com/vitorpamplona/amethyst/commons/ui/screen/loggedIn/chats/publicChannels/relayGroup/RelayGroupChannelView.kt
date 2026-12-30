@@ -60,12 +60,13 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.RelayReachSentinels
 import com.vitorpamplona.amethyst.commons.ui.feeds.RelayReachState
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalRelayGroupPins
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.relayGroup.LoadRelayGroupChannel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.relayGroup.datasource.RelayGroupOpenChatHistorySubscription
@@ -204,112 +205,121 @@ private fun ChannelView(
 
     val canPost = liveChannel.canPost(accountViewModel.userProfile().pubkeyHex)
 
-    ChatOverlayContainer(
-        topBanner = {
-            RelayGroupMigrationBar(
-                channel = liveChannel,
-                accountViewModel = accountViewModel,
-                nav = nav,
-            )
-
-            RelayGroupPinnedBar(
-                pins = livePins,
-                accountViewModel = accountViewModel,
-                onJumpToNote = { jumpToNoteId.value = it.idHex },
-            )
-
-            RelayGroupSubgroupsBar(
-                channel = liveChannel,
-                accountViewModel = accountViewModel,
-                nav = nav,
-            )
-        },
-        bottomOverlay = {
-            // Buzz workspaces surface a live "… is typing" row just above the composer, fed by
-            // ephemeral kind-20002 heartbeats. Only rendered on a Buzz-dialect relay (the kind is
-            // Buzz-only); a no-op otherwise.
-            if (BuzzRelayDialect.isBuzz(channel.groupId.relayUrl)) {
-                BuzzTypingIndicator(
-                    channelId = channel.groupId.id,
-                    myPubkey = accountViewModel.userProfile().pubkeyHex,
+    val replyBridge = remember(newPostModel) { ChatComposerReplyBridge() }
+    val onQuotePrefill =
+        remember(newPostModel, replyBridge) {
+            { note: Note, md: String ->
+                newPostModel.reply(note)
+                replyBridge.applyQuote(newPostModel.message, note, md)
+            }
+        }
+    CompositionLocalProvider(
+        LocalChatComposerReplyBridge provides replyBridge,
+        LocalChatQuotePrefill provides onQuotePrefill,
+    ) {
+        ChatOverlayContainer(
+            topBanner = {
+                RelayGroupMigrationBar(
+                    channel = liveChannel,
                     accountViewModel = accountViewModel,
+                    nav = nav,
                 )
-            }
 
-            // Show the composer wherever the relay would actually accept my write: any roster
-            // member/mod/admin, plus any authenticated member of an open Buzz channel (which accepts
-            // writes without a per-channel join). Otherwise explain why. See [RelayGroupChannel.canPost].
-            if (canPost) {
-                EditFieldRow(
-                    newPostModel,
-                    accountViewModel,
-                    onSendNewMessage = feedViewModel.feedState::sendToTop,
-                    nav,
+                RelayGroupPinnedBar(
+                    pins = livePins,
+                    accountViewModel = accountViewModel,
+                    onJumpToNote = { jumpToNoteId.value = it.idHex },
                 )
-            } else {
-                JoinToPostNotice(liveChannel, accountViewModel.userProfile().pubkeyHex)
-            }
-        },
-    ) { listContentPadding, dayIndicatorTopOffset ->
-        // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
-        val channelState by channel
-            .flow()
-            .metadata.stateFlow
-            .collectAsStateWithLifecycle()
-        val vouches = remember(channelState) { ChatRoomVouches(channel.memberKeys()) }
-        val onQuotePrefill =
-            remember(newPostModel) {
-                { note: Note, md: String ->
-                    newPostModel.reply(note)
-                    appendChatQuote(newPostModel.message, md)
-                }
-            }
-        CompositionLocalProvider(LocalRelayGroupPins provides livePinRefs, LocalChatQuotePrefill provides onQuotePrefill) {
-            RefreshingChatroomFeedView(
-                feedContentState = feedViewModel.feedState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                routeForLastRead = relayGroupChannelLastReadRoute(channel.groupId),
-                avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
-                onWantsToEditDraft = newPostModel::editFromDraft,
-                onWantsToEditChatMessage = newPostModel::editBuzzMessage,
-                jumpToNoteId = jumpToNoteId,
-                onJumpHandled = { jumpToNoteId.value = null },
-                // A status card at the oldest end: what it's reaching for while paging, "All caught up" when dry.
-                olderBoundary = {
-                    DmHistoryLoadingCard(
-                        "Group",
-                        "Group",
-                        loadingHistory,
-                        historyStatus.exhausted,
-                        historyStatus.relayCount,
-                        historyStatus.stalledCount,
-                        historyStatus.reachedBack,
-                        historyStatus.relayProgress,
-                        ::formatHistoryReachDate,
+
+                RelayGroupSubgroupsBar(
+                    channel = liveChannel,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                )
+            },
+            bottomOverlay = {
+                // Buzz workspaces surface a live "… is typing" row just above the composer, fed by
+                // ephemeral kind-20002 heartbeats. Only rendered on a Buzz-dialect relay (the kind is
+                // Buzz-only); a no-op otherwise.
+                if (BuzzRelayDialect.isBuzz(channel.groupId.relayUrl)) {
+                    BuzzTypingIndicator(
+                        channelId = channel.groupId.id,
+                        myPubkey = accountViewModel.userProfile().pubkeyHex,
+                        accountViewModel = accountViewModel,
                     )
-                },
-                // The host relay's window-limit marker at its reached cursor (pure UI). Hidden when exhausted.
-                markersInGap =
-                    if (limits.isEmpty()) {
-                        null
-                    } else {
-                        { newer, older -> RelayReachMarkers(limits, newer, older) {} }
+                }
+
+                // Show the composer wherever the relay would actually accept my write: any roster
+                // member/mod/admin, plus any authenticated member of an open Buzz channel (which accepts
+                // writes without a per-channel join). Otherwise explain why. See [RelayGroupChannel.canPost].
+                if (canPost) {
+                    EditFieldRow(
+                        newPostModel,
+                        accountViewModel,
+                        onSendNewMessage = feedViewModel.feedState::sendToTop,
+                        nav,
+                    )
+                } else {
+                    JoinToPostNotice(liveChannel, accountViewModel.userProfile().pubkeyHex)
+                }
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
+            // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
+            val channelState by channel
+                .flow()
+                .metadata.stateFlow
+                .collectAsStateWithLifecycle()
+            val vouches = remember(channelState) { ChatRoomVouches(channel.memberKeys()) }
+            CompositionLocalProvider(LocalRelayGroupPins provides livePinRefs) {
+                RefreshingChatroomFeedView(
+                    feedContentState = feedViewModel.feedState,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    routeForLastRead = relayGroupChannelLastReadRoute(channel.groupId),
+                    avoidDraft = newPostModel.draftTag,
+                    onWantsToReply = { note ->
+                        newPostModel.reply(note)
+                        replyBridge.requestFocus()
                     },
-                // Pulls the next page while its marker is on screen, off viewport visibility.
-                sentinels =
-                    if (limits.isEmpty()) {
-                        null
-                    } else {
-                        { items, listState ->
-                            RelayReachSentinels(limits, listState) { index -> items.getOrNull(index)?.event?.createdAt }
-                        }
+                    onWantsToEditDraft = newPostModel::editFromDraft,
+                    onWantsToEditChatMessage = newPostModel::editBuzzMessage,
+                    jumpToNoteId = jumpToNoteId,
+                    onJumpHandled = { jumpToNoteId.value = null },
+                    // A status card at the oldest end: what it's reaching for while paging, "All caught up" when dry.
+                    olderBoundary = {
+                        DmHistoryLoadingCard(
+                            "Group",
+                            "Group",
+                            loadingHistory,
+                            historyStatus.exhausted,
+                            historyStatus.relayCount,
+                            historyStatus.stalledCount,
+                            historyStatus.reachedBack,
+                            historyStatus.relayProgress,
+                            ::formatHistoryReachDate,
+                        )
                     },
-                collapseOutsideNetwork = vouches,
-                contentPadding = listContentPadding,
-                dayIndicatorTopOffset = dayIndicatorTopOffset,
-            )
+                    // The host relay's window-limit marker at its reached cursor (pure UI). Hidden when exhausted.
+                    markersInGap =
+                        if (limits.isEmpty()) {
+                            null
+                        } else {
+                            { newer, older -> RelayReachMarkers(limits, newer, older) {} }
+                        },
+                    // Pulls the next page while its marker is on screen, off viewport visibility.
+                    sentinels =
+                        if (limits.isEmpty()) {
+                            null
+                        } else {
+                            { items, listState ->
+                                RelayReachSentinels(limits, listState) { index -> items.getOrNull(index)?.event?.createdAt }
+                            }
+                        },
+                    collapseOutsideNetwork = vouches,
+                    contentPadding = listContentPadding,
+                    dayIndicatorTopOffset = dayIndicatorTopOffset,
+                )
+            }
         }
     }
 }

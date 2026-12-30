@@ -12976,4 +12976,16 @@
     <string name="modern_show_post_reactions_description">Afficher les pastilles emoji de réaction directement au-dessus de la barre d'actions de chaque publication</string>
     <string name="quick_action_quote_text">Citer le texte</string>
     <string name="quote_select_text_hint">Sélectionnez le texte à citer</string>
+    <string name="modern_blur_intensity">Intensité du flou</string>
+    <string name="modern_blur_intensity_description">Ajuster la force du flou dépoli pour les barres et fenêtres contextuelles translucides</string>
+    <string name="emoji_added_in_packs">Ajouté dans %1$d/%2$d</string>
+    <string name="messages_tab_personal">Personnel</string>
+    <string name="messages_tab_all_groups">Tous les groupes</string>
+    <string name="messages_tab_requests">Demandes</string>
+    <string name="messages_tab_personal_hint">Messages directs en tête-à-tête</string>
+    <string name="messages_tab_all_groups_hint">DM de groupe, Marmot, NIP-29, publics, Concord, cordn, geohash et salons éphémères</string>
+    <string name="messages_tab_requests_hint">Demandes de messages non acceptées et invitations en attente</string>
+    <string name="messages_tab_archived_hint">Discussions Marmot archivées</string>
+    <string name="clear_quote">Effacer la citation</string>
+    <string name="scroll_to_bottom">DÃ©filer vers le bas</string>
 </resources>

@@ -39,6 +39,7 @@ import com.vitorpamplona.amethyst.commons.resources.no_wallet_found
 import com.vitorpamplona.amethyst.commons.service.ZapPaymentHandler
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.ZapAmountChoiceGrid
+import com.vitorpamplona.amethyst.commons.ui.note.hasPayableZapChoice
 import com.vitorpamplona.amethyst.commons.ui.note.observeZapRailCapability
 import com.vitorpamplona.amethyst.commons.ui.note.payViaIntentOrManualSplit
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.wallet.navigateToReloadMint
@@ -63,6 +64,7 @@ fun QuickZapAmountRow(
     onOnchainRequest: (Long?) -> Unit,
     accountViewModel: AccountViewModel,
     nav: INav,
+    leadingDivider: Boolean = false,
 ) {
     val noWalletFoundStr = stringRes(Res.string.no_wallet_found)
     val zapAmountChoices by
@@ -79,6 +81,7 @@ fun QuickZapAmountRow(
             // Onchain zap events are public and would e-tag the rumor id.
             onchainSupported = !note.isPrivateRumor(),
         )
+    if (!hasPayableZapChoice(amountChoices, railCapability)) return
 
     val walletLauncher = rememberWalletAppLauncher()
 
@@ -95,6 +98,7 @@ fun QuickZapAmountRow(
         payViaIntentOrManualSplit(payables, walletLauncher, noWalletFoundStr, accountViewModel, nav)
     }
 
+    if (leadingDivider) SectionDivider()
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,

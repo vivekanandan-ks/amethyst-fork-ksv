@@ -124,8 +124,9 @@ fun RichTextViewer(
     val quoteJump = LocalQuoteJump.current
     val parentId = LocalCurrentNoteParentId.current
     val quoteSegments =
-        remember(content, quoteJump, parentId, highlightQuery) {
-            if (quoteJump != null && parentId != null && highlightQuery.isEmpty() && content.contains('>')) {
+        remember(content, quoteJump, parentId) {
+            // Keep `>` blocks rendered as quote cards even during jump highlighting so targets don't degrade to raw `> text`.
+            if (quoteJump != null && parentId != null && content.contains('>')) {
                 splitMarkdownQuotes(content).takeIf { list -> list.any { it.isQuote } }
             } else {
                 null

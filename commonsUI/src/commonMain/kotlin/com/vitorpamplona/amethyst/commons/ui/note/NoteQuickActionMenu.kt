@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -819,17 +818,19 @@ fun QuickActionAlertDialog(
     onClickDontShowAgain: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(textContent) },
-        confirmButton = {
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.headlineSmall)
+            Text(text = textContent, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Wraps on a narrow window rather than squeezing the action button; Cancel sits by the action.
             FlowRow(
-                modifier =
-                    Modifier
-                        .padding(all = 8.dp)
-                        .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -853,8 +854,8 @@ fun QuickActionAlertDialog(
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -893,16 +894,18 @@ fun QuickActionAlertDialogOneButton(
     onClickDoOnce: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(textContent) },
-        confirmButton = {
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(text = title, style = MaterialTheme.typography.headlineSmall)
+            Text(text = textContent, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(
-                modifier =
-                    Modifier
-                        .padding(all = 8.dp)
-                        .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -923,6 +926,6 @@ fun QuickActionAlertDialogOneButton(
                     }
                 }
             }
-        },
-    )
+        }
+    }
 }

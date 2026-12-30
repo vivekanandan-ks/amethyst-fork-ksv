@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Visa reaktionsemoji-kapslar direkt ovanför varje inläggs åtgärdsrad</string>
     <string name="quick_action_quote_text">Citera text</string>
     <string name="quote_select_text_hint">Markera text att citera</string>
+    <string name="modern_blur_intensity">Oskärpestyrka</string>
+    <string name="modern_blur_intensity_description">Justera styrkan på frostat oskärpefilter för halvgenomskinliga fält och popup-rutor</string>
+    <string name="emoji_added_in_packs">Tillagd i %1$d/%2$d</string>
+    <string name="messages_tab_personal">Personligt</string>
+    <string name="messages_tab_all_groups">Alla grupper</string>
+    <string name="messages_tab_requests">Förfrågningar</string>
+    <string name="messages_tab_personal_hint">Direktmeddelanden 1-mot-1</string>
+    <string name="messages_tab_all_groups_hint">Grupp-DM, Marmot, NIP-29, publika, Concord, cordn, geohash och tillfälliga chattar</string>
+    <string name="messages_tab_requests_hint">Oaccepterade meddelandeförfrågningar och väntande inbjudningar</string>
+    <string name="messages_tab_archived_hint">Arkiverade Marmot-chattar</string>
+    <string name="clear_quote">Rensa citat</string>
+    <string name="scroll_to_bottom">BlÃ¤ddra lÃ¤ngst ner</string>
 </resources>

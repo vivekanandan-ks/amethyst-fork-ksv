@@ -183,6 +183,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.AnimatedBorderTextCorner
 import com.vitorpamplona.amethyst.commons.ui.components.ClickableBox
 import com.vitorpamplona.amethyst.commons.ui.components.CrossfadeIfEnabled
 import com.vitorpamplona.amethyst.commons.ui.components.GenericLoadable
+import com.vitorpamplona.amethyst.commons.ui.components.HoverTooltip
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.toasts.multiline.UserBasedErrorMessage
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
@@ -1774,6 +1775,55 @@ private fun BoostTypeChoicePopup(
     onFork: () -> Unit,
 ) {
     val iconSizePx = with(LocalDensity.current) { -iconSize.toPx().toInt() }
+    val onBoostAction: () -> Unit = {
+        if (accountViewModel.isWriteable()) {
+            accountViewModel.boost(baseNote)
+        } else {
+            onRepost()
+        }
+        visibilityState.targetState = false
+    }
+    val onQuoteAction: () -> Unit = {
+        onQuote()
+        visibilityState.targetState = false
+    }
+    val onForkAction: () -> Unit = {
+        onFork()
+        visibilityState.targetState = false
+    }
+    val showFork = baseNote.event is TextNoteEvent
+
+    var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
+    Spacer(
+        modifier =
+            Modifier.size(0.dp).onGloballyPositioned { coords ->
+                val parent = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                val r = parent.boundsInRoot()
+                anchorBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            },
+    )
+
+    val anchor = anchorBounds
+    if (canUseInWindowGlassOverlay()) {
+        if (anchor != null) {
+            InWindowAnchoredPopup(
+                anchorBounds = anchor,
+                onDismiss = { visibilityState.targetState = false },
+                shape = FloatingTabPillShape,
+                placeAbove = true,
+                extraOffset = IntOffset(0, iconSizePx),
+            ) {
+                BoostTypeChoicePopupContent(
+                    showFork = showFork,
+                    onBoost = onBoostAction,
+                    onQuote = onQuoteAction,
+                    onFork = onForkAction,
+                    inGlassOverlay = true,
+                )
+            }
+        }
+        return
+    }
 
     Popup(
         alignment = Alignment.BottomCenter,
@@ -1789,23 +1839,10 @@ private fun BoostTypeChoicePopup(
             BoostTypeChoicePopupContent(
                 // removes the option to fork for now because we do not have screens for
                 // LongForm, Wiki and NIP posting.
-                showFork = baseNote.event is TextNoteEvent,
-                onBoost = {
-                    if (accountViewModel.isWriteable()) {
-                        accountViewModel.boost(baseNote)
-                    } else {
-                        onRepost()
-                    }
-                    visibilityState.targetState = false
-                },
-                onQuote = {
-                    onQuote()
-                    visibilityState.targetState = false
-                },
-                onFork = {
-                    onFork()
-                    visibilityState.targetState = false
-                },
+                showFork = showFork,
+                onBoost = onBoostAction,
+                onQuote = onQuoteAction,
+                onFork = onForkAction,
             )
         }
     }
@@ -1818,51 +1855,62 @@ fun BoostTypeChoicePopupContent(
     onBoost: () -> Unit,
     onQuote: () -> Unit,
     onFork: () -> Unit,
+    inGlassOverlay: Boolean = false,
 ) {
-    Box(HalfPadding, contentAlignment = Center) {
-        ElevatedCard(
-            shape = SmallBorder,
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    val rowContent: @Composable () -> Unit = {
+        FlowRow(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Center,
+            itemVerticalAlignment = CenterVertically,
         ) {
-            FlowRow(
-                modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalArrangement = Arrangement.Center,
-                itemVerticalAlignment = CenterVertically,
-            ) {
-                BoostActionChip(
-                    label = stringRes(Res.string.boost),
-                    onClick = onBoost,
-                ) { tint ->
-                    RepostedIcon(Size18Modifier, tint)
-                }
+            BoostActionChip(
+                label = stringRes(Res.string.boost),
+                onClick = onBoost,
+                inGlassOverlay = inGlassOverlay,
+            ) { tint ->
+                RepostedIcon(Size18Modifier, tint)
+            }
 
+            BoostActionChip(
+                label = stringRes(Res.string.quote),
+                onClick = onQuote,
+                inGlassOverlay = inGlassOverlay,
+            ) { tint ->
+                Icon(
+                    symbol = MaterialSymbols.FormatQuote,
+                    contentDescription = null,
+                    modifier = Size18Modifier,
+                    tint = tint,
+                )
+            }
+
+            if (showFork) {
                 BoostActionChip(
-                    label = stringRes(Res.string.quote),
-                    onClick = onQuote,
+                    label = stringRes(Res.string.fork),
+                    onClick = onFork,
+                    inGlassOverlay = inGlassOverlay,
                 ) { tint ->
                     Icon(
-                        symbol = MaterialSymbols.FormatQuote,
+                        symbol = MaterialSymbols.EditNote,
                         contentDescription = null,
                         modifier = Size18Modifier,
                         tint = tint,
                     )
                 }
-
-                if (showFork) {
-                    BoostActionChip(
-                        label = stringRes(Res.string.fork),
-                        onClick = onFork,
-                    ) { tint ->
-                        Icon(
-                            symbol = MaterialSymbols.EditNote,
-                            contentDescription = null,
-                            modifier = Size18Modifier,
-                            tint = tint,
-                        )
-                    }
-                }
+            }
+        }
+    }
+    if (inGlassOverlay) {
+        rowContent()
+    } else {
+        Box(HalfPadding, contentAlignment = Center) {
+            ElevatedCard(
+                shape = SmallBorder,
+                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                rowContent()
             }
         }
     }
@@ -1877,11 +1925,12 @@ fun BoostTypeChoicePopupContent(
 private fun BoostActionChip(
     label: String,
     onClick: () -> Unit,
+    inGlassOverlay: Boolean = false,
     icon: @Composable (Color) -> Unit,
 ) {
     Surface(
         shape = ButtonBorder,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (inGlassOverlay) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f) else MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
     ) {
@@ -2075,7 +2124,7 @@ fun ReactionChoicePopup(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExpandedReactionPickerDialog(
+internal fun ExpandedReactionPickerDialog(
     listOfReactions: ImmutableList<String>,
     toRemove: ImmutableSet<String>,
     accountViewModel: AccountViewModel,
@@ -2173,22 +2222,6 @@ fun ReactionChoicePopupContent(
                 )
             }
 
-            Box(
-                modifier =
-                    reactionBox
-                        .clip(CircleShape)
-                        .background(scheme.onSurface.copy(alpha = 0.08f))
-                        .clickable(onClick = onChangeAmount),
-                contentAlignment = Center,
-            ) {
-                Icon(
-                    symbol = MaterialSymbols.Add,
-                    contentDescription = stringRes(Res.string.change_reaction),
-                    modifier = Size20Modifier,
-                    tint = scheme.onSurfaceVariant,
-                )
-            }
-
             if (onExpand != null) {
                 Box(
                     modifier =
@@ -2205,6 +2238,22 @@ fun ReactionChoicePopupContent(
                         tint = scheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            Box(
+                modifier =
+                    reactionBox
+                        .clip(CircleShape)
+                        .background(scheme.onSurface.copy(alpha = 0.08f))
+                        .clickable(onClick = onChangeAmount),
+                contentAlignment = Center,
+            ) {
+                Icon(
+                    symbol = MaterialSymbols.Add,
+                    contentDescription = stringRes(Res.string.change_reaction),
+                    modifier = Size20Modifier,
+                    tint = scheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -2226,7 +2275,7 @@ fun ReactionChoicePopupContent(
 }
 
 private const val MAX_VISIBLE_REACTION_CHIPS = 12
-private const val TELEGRAM_AVATAR_THRESHOLD = 2
+internal const val TELEGRAM_AVATAR_THRESHOLD = 2
 private val MiniAvatarSize = 22.dp
 private val MiniAvatarOverlap = 15.dp
 
@@ -2398,7 +2447,7 @@ private fun PostReactionChips(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PostReactionChipPill(
+internal fun PostReactionChipPill(
     chipType: String,
     includesMe: Boolean,
     displayCount: Int,
@@ -2406,6 +2455,7 @@ private fun PostReactionChipPill(
     accountViewModel: AccountViewModel,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    glyph: String = chipType,
 ) {
     val scheme = MaterialTheme.colorScheme
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
@@ -2436,7 +2486,7 @@ private fun PostReactionChipPill(
             verticalAlignment = CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            ChipReactionGlyph(chipType.ifEmpty { "+" })
+            ChipReactionGlyph(glyph.ifEmpty { "+" })
             if (avatarUsers.isNotEmpty()) {
                 Box(
                     modifier =
@@ -2492,7 +2542,7 @@ private fun String.customEmojiTargetOrNull(): CustomEmojiTarget? {
 }
 
 @Composable
-private fun ReactionReactorsDialog(
+internal fun ReactionReactorsDialog(
     reactionType: String,
     reactors: List<Note>,
     accountViewModel: AccountViewModel,
@@ -3132,6 +3182,8 @@ fun ZapAmountChoiceGrid(
     onReloadNutzap: (Long) -> Unit = {},
     onHandedOff: () -> Unit = {},
 ) {
+    val hasAnyChip = hasPayableZapChoice(amountChoices, railCapability)
+    if (!hasAnyChip) return
     FlowRow(
         modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.Center,
@@ -3157,23 +3209,38 @@ fun ZapAmountChoiceGrid(
             PayToHandoffChip(target = target, onHandedOff = onHandedOff)
         }
 
-        ClickableBox(
-            modifier =
-                Modifier
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
-                    .size(32.dp)
-                    .padding(7.dp),
-            onClick = onChangeAmount,
-        ) {
-            Icon(
-                symbol = MaterialSymbols.Tune,
-                contentDescription = stringRes(Res.string.quick_zap_amounts),
-                modifier = Size18Modifier,
-                tint = MaterialTheme.colorScheme.placeholderText,
-            )
+        HoverTooltip(text = stringRes(Res.string.quick_zap_amounts), enableOnCompact = true) {
+            ClickableBox(
+                modifier =
+                    Modifier
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                        .size(32.dp)
+                        .padding(7.dp),
+                onClick = onChangeAmount,
+            ) {
+                Icon(
+                    symbol = MaterialSymbols.Tune,
+                    contentDescription = stringRes(Res.string.quick_zap_amounts),
+                    modifier = Size18Modifier,
+                    tint = MaterialTheme.colorScheme.placeholderText,
+                )
+            }
         }
     }
 }
+
+internal fun hasPayableZapChoice(
+    amountChoices: List<Long>,
+    railCapability: RailCapability,
+): Boolean =
+    railCapability.payToTargets.isNotEmpty() ||
+        amountChoices.any { amount ->
+            val cashu = railCapability.cashuStatus(amount)
+            railCapability.hasLightning ||
+                railCapability.canPayOnchain(amount) ||
+                cashu == CashuRailStatus.FUNDED ||
+                cashu == CashuRailStatus.NEEDS_RELOAD
+        }
 
 /** The size the hand-off mark draws at, and the size its bitmap is decoded to. */
 internal val PayToIconSize = 18.dp

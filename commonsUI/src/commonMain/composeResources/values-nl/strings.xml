@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Toon reactie-emojipillen direct boven de actiebalk van elk bericht</string>
     <string name="quick_action_quote_text">Tekst citeren</string>
     <string name="quote_select_text_hint">Selecteer tekst om te citeren</string>
+    <string name="modern_blur_intensity">Vervagingssterkte</string>
+    <string name="modern_blur_intensity_description">Pas de matte vervagingssterkte aan voor doorschijnende balken en pop-ups</string>
+    <string name="emoji_added_in_packs">Toegevoegd aan %1$d/%2$d</string>
+    <string name="messages_tab_personal">Persoonlijk</string>
+    <string name="messages_tab_all_groups">Alle groepen</string>
+    <string name="messages_tab_requests">Verzoeken</string>
+    <string name="messages_tab_personal_hint">1-op-1 directe berichten</string>
+    <string name="messages_tab_all_groups_hint">Groeps-DM's, Marmot, NIP-29, openbare, Concord-, cordn-, geohash- en tijdelijke chats</string>
+    <string name="messages_tab_requests_hint">Niet-geaccepteerde berichtverzoeken en openstaande uitnodigingen</string>
+    <string name="messages_tab_archived_hint">Gearchiveerde Marmot-chats</string>
+    <string name="clear_quote">Citaat wissen</string>
+    <string name="scroll_to_bottom">Naar beneden scrollen</string>
 </resources>

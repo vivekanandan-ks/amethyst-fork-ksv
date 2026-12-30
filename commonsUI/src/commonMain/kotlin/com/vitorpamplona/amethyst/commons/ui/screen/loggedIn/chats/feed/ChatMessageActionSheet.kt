@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -42,8 +43,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -52,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -60,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vitorpamplona.amethyst.commons.chats.ui.LocalChatActionAnchorBounds
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
@@ -84,18 +90,19 @@ import com.vitorpamplona.amethyst.commons.resources.relay_group_unpin_message
 import com.vitorpamplona.amethyst.commons.resources.reply_description
 import com.vitorpamplona.amethyst.commons.resources.show_less
 import com.vitorpamplona.amethyst.commons.ui.actions.EditPostView
-import com.vitorpamplona.amethyst.commons.ui.components.ClickableBox
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
 import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowSplitPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
-import com.vitorpamplona.amethyst.commons.ui.note.ChangeReactionIcon
+import com.vitorpamplona.amethyst.commons.ui.note.ExpandedReactionPickerDialog
 import com.vitorpamplona.amethyst.commons.ui.note.QuickActionAlertDialog
 import com.vitorpamplona.amethyst.commons.ui.note.QuoteTextSelectionDialog
-import com.vitorpamplona.amethyst.commons.ui.note.RenderReaction
+import com.vitorpamplona.amethyst.commons.ui.note.ReactionChoicePopupContent
 import com.vitorpamplona.amethyst.commons.ui.note.deletionRequestBody
 import com.vitorpamplona.amethyst.commons.ui.note.elements.AddHashtagLabelDialog
 import com.vitorpamplona.amethyst.commons.ui.note.elements.ConcordBanConfirmationDialog
@@ -111,11 +118,8 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.report.ReportNoteDi
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.wallet.OnchainZapSendDialog
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.DividerThickness
-import com.vitorpamplona.amethyst.commons.ui.theme.Size28Modifier
 import com.vitorpamplona.amethyst.commons.ui.theme.SmallishBorder
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
-import com.vitorpamplona.amethyst.commons.ui.theme.reactionBox
-import com.vitorpamplona.amethyst.commons.ui.theme.selectedReactionBoxModifier
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.marmot.foundation.appEvents.MarmotCustomEmoji
 import com.vitorpamplona.quartz.buzz.pmPinnedMessages.ChannelPinsEvent
@@ -123,6 +127,7 @@ import com.vitorpamplona.quartz.buzz.stream.StreamMessageV2Event
 import com.vitorpamplona.quartz.concord.cord03Channels.ConcordDisappearing
 import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nipC7Chats.ChatEvent
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -131,6 +136,104 @@ import kotlinx.coroutines.withContext
 
 /** Prefills a chat composer with [quotedMarkdown] while setting [note] as the reply target. */
 val LocalChatQuotePrefill = compositionLocalOf<((note: Note, quotedMarkdown: String) -> Unit)?> { null }
+
+/** Coordinates reply/quote preview bar actions, composer refocus, and feed jump highlights. */
+@Stable
+class ChatComposerReplyBridge {
+    var replyNoteId: String? by mutableStateOf(null)
+    var activeQuote: String? by mutableStateOf(null)
+    var activeQuoteMarkdown: String? by mutableStateOf(null)
+    var focusNonce: Int by mutableIntStateOf(0)
+    var messageField: TextFieldState? = null
+    var jumpToReply: ((Note) -> Unit)? = null
+
+    fun applyQuote(
+        field: TextFieldState,
+        note: Note,
+        quotedMarkdown: String,
+    ) {
+        val prev = activeQuoteMarkdown
+        if (prev == quotedMarkdown && replyNoteId == note.idHex && field.text.toString().contains(quotedMarkdown)) {
+            focusNonce++
+            return
+        }
+        if (prev != null && prev != quotedMarkdown && replyNoteId == note.idHex) {
+            val cleaned = stripChatQuote(field.text.toString(), prev)
+            field.setTextAndPlaceCursorAtEnd(cleaned)
+        }
+        appendChatQuote(field, quotedMarkdown)
+        replyNoteId = note.idHex
+        activeQuoteMarkdown = quotedMarkdown
+        activeQuote = extractQuotePreviewText(quotedMarkdown)
+        focusNonce++
+    }
+
+    fun clearQuote(stripFromField: Boolean = false) {
+        if (stripFromField) {
+            val field = messageField
+            val md = activeQuoteMarkdown
+            if (field != null && md != null) {
+                val cleaned = stripChatQuote(field.text.toString(), md)
+                if (cleaned != field.text.toString()) {
+                    field.setTextAndPlaceCursorAtEnd(cleaned)
+                }
+            }
+        }
+        activeQuote = null
+        activeQuoteMarkdown = null
+    }
+
+    fun requestFocus() {
+        focusNonce++
+    }
+}
+
+val LocalChatComposerReplyBridge = compositionLocalOf<ChatComposerReplyBridge?> { null }
+
+@Composable
+internal fun rememberChatComposerFocus(replyingNote: Note?): FocusRequester {
+    val focusRequester = remember { FocusRequester() }
+    val bridge = LocalChatComposerReplyBridge.current
+    val focusNonce = bridge?.focusNonce ?: 0
+    LaunchedEffect(replyingNote?.idHex) {
+        if (replyingNote != null) {
+            focusRequester.requestFocus()
+        } else if (bridge != null) {
+            bridge.clearQuote()
+            bridge.replyNoteId = null
+        }
+    }
+    LaunchedEffect(focusNonce) {
+        if (focusNonce > 0) {
+            focusRequester.requestFocus()
+        }
+    }
+    return focusRequester
+}
+
+internal fun extractQuotePreviewText(quotedMarkdown: String): String =
+    quotedMarkdown
+        .lineSequence()
+        .map { it.trimStart().removePrefix(">").trimStart() }
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .trim()
+
+internal fun stripChatQuote(
+    existing: String,
+    quotedMarkdown: String,
+): String {
+    val idx = existing.indexOf(quotedMarkdown)
+    if (idx < 0) return existing
+    val before = existing.substring(0, idx)
+    val after = existing.substring(idx + quotedMarkdown.length)
+    return when {
+        before.isEmpty() -> after.removePrefix("\n")
+        after.isEmpty() -> before.removeSuffix("\n")
+        before.endsWith("\n") && after.startsWith("\n") -> before + after.removePrefix("\n")
+        else -> before + after
+    }
+}
 
 internal fun appendChatQuote(
     field: TextFieldState,
@@ -322,42 +425,84 @@ fun ChatMessageActionSheet(
     )
 
     var showAllActions by remember { mutableStateOf(false) }
+    var expandedReactionPicker by remember(note.idHex) { mutableStateOf(false) }
+    val onReactOverride = LocalChatReactOverride.current
+    val actingIdentities = LocalChatActingIdentities.current
+    val reactionChoices by accountViewModel.reactionChoicesFlow().collectAsStateWithLifecycle()
+    val myReactions =
+        remember(note, actingIdentities) {
+            if (actingIdentities != null) {
+                note.reactions
+                    .filterValues { reactors -> reactors.any { it.author?.pubkeyHex in actingIdentities } }
+                    .keys
+                    .toImmutableSet()
+            } else {
+                note.allReactionsByAuthor(accountViewModel.userProfile()).toImmutableSet()
+            }
+        }
+    val myShortcodes = remember(myReactions) { myReactions.mapNotNullTo(HashSet()) { MarmotCustomEmoji.reactionShortcode(it) } }
+    val orderedReactions =
+        remember(reactionChoices, myReactions) {
+            (myReactions.filter { it.isNotBlank() } + reactionChoices.filterNot { it in myReactions }).toImmutableList()
+        }
+    val matchedToRemove =
+        remember(orderedReactions, myReactions, myShortcodes) {
+            orderedReactions
+                .filter { it in myReactions || MarmotCustomEmoji.reactionShortcode(it) in myShortcodes }
+                .toImmutableSet()
+        }
+    val sendReaction: (String) -> Unit = { reactionType ->
+        onReactOverride?.invoke(note, reactionType) ?: accountViewModel.reactToOrDelete(note, reactionType)
+        expandedReactionPicker = false
+        onDismiss()
+    }
 
-    InWindowGlassBottomSheet(
-        onDismiss = onDismiss,
-        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
-        maxHeightFraction = 0.9f,
-    ) {
-        // Capped below the window: a desktop window of 900 px laid the expanded sheet out taller
-        // than itself, so the last rows (pin) sat under the bottom edge with nothing to scroll.
-        val maxSheetHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.9f).toDp() }
-        Column(modifier = Modifier.heightIn(max = maxSheetHeight).keyboardVerticalScroll(rememberScrollState())) {
-            if (!note.isDraft()) {
-                QuickReactionRow(note, onDismiss, accountViewModel, nav)
+    if (expandedReactionPicker) {
+        ExpandedReactionPickerDialog(
+            listOfReactions = orderedReactions,
+            toRemove = matchedToRemove,
+            accountViewModel = accountViewModel,
+            onPick = sendReaction,
+            onChangeAmount = {
+                expandedReactionPicker = false
+                nav.nav(Route.UpdateReactionType)
+                onDismiss()
+            },
+            onDismiss = {
+                expandedReactionPicker = false
+                onDismiss()
+            },
+        )
+        return
+    }
 
-                QuickZapAmountRow(
-                    note = note,
-                    onDismiss = onDismiss,
-                    onOnchainRequest = { onchainZapRequest = OnchainZapRequest(it) },
-                    accountViewModel = accountViewModel,
-                    nav = nav,
+    val optionsContent: @Composable (compact: Boolean) -> Unit = { compact ->
+        val scrollModifier =
+            if (compact) {
+                Modifier.keyboardVerticalScroll(rememberScrollState()).padding(vertical = 8.dp)
+            } else {
+                val maxSheetHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.9f).toDp() }
+                Modifier.heightIn(max = maxSheetHeight).keyboardVerticalScroll(rememberScrollState())
+            }
+        Column(modifier = scrollModifier) {
+            if (!compact && !note.isDraft()) {
+                ReactionChoicePopupContent(
+                    listOfReactions = orderedReactions,
+                    toRemove = matchedToRemove,
+                    onClick = sendReaction,
+                    onChangeAmount = {
+                        nav.nav(Route.UpdateReactionType)
+                        onDismiss()
+                    },
+                    onExpand = { expandedReactionPicker = true },
+                    inGlassOverlay = true,
                 )
-
                 SectionDivider()
             }
 
             // Stage one: the primary chat action (reply / quote / edit draft) is always shown.
             ChatOnlyRow(note, state, onWantsToReply, onWantsToEditDraft, onWantsToQuoteText = { showQuoteTextDialog = true }, onDismiss)
 
-            // Editing a chat message, gated by where it lives:
-            //  - Buzz: kind-9 message in a Buzz-dialect relay group (or a legacy kind-40002 one)
-            //    → a kind-40003 edit, by its author or the author's agent owner.
-            //  - A room (Concord channel, Marmot group): the room says which of its messages its
-            //    composer can edit, and sends the edit inside itself.
-            // A note is only ever one of the two, so at most one tile shows and both route
-            // through the same edit callback.
-            // Buzz lets the owner of an agent edit the agent's messages too, and credits a
-            // relay-signed message to the member it names, so its own rule decides.
             val canEditBuzz =
                 onWantsToEditChatMessage != null &&
                     (
@@ -368,7 +513,6 @@ fun ChatMessageActionSheet(
                             )
                     ) &&
                     note.isBuzzEditableBy(accountViewModel.userProfile().pubkeyHex)
-            // A room (Concord channel, Marmot group) decides which of its messages its composer can edit.
             val canEditInRoom = onWantsToEditChatMessage != null && accountViewModel.canEditInRoom(note)
             if (canEditBuzz || canEditInRoom) {
                 SectionDivider()
@@ -404,10 +548,6 @@ fun ChatMessageActionSheet(
                     onDismiss = onDismiss,
                 )
 
-            // Stage two: the full shared note-action inventory (the same one behind the
-            // 3-dot menu, so the two surfaces never drift). Tucked behind a toggle so the
-            // sheet opens compact — react, zap, reply — and only grows to full height
-            // when the user asks for the rest.
             val sections =
                 noteActionSections(
                     note = note,
@@ -418,11 +558,22 @@ fun ChatMessageActionSheet(
                     nav = nav,
                 )
 
-            if (sections.isNotEmpty()) {
+            if (sections.isNotEmpty() || !note.isDraft()) {
                 SectionDivider()
                 MoreActionsToggle(expanded = showAllActions, onToggle = { showAllActions = !showAllActions })
 
                 if (showAllActions) {
+                    if (!note.isDraft()) {
+                        QuickZapAmountRow(
+                            note = note,
+                            onDismiss = onDismiss,
+                            onOnchainRequest = { onchainZapRequest = OnchainZapRequest(it) },
+                            accountViewModel = accountViewModel,
+                            nav = nav,
+                            leadingDivider = true,
+                        )
+                    }
+
                     sections.forEach { section ->
                         SectionDivider()
                         TileRow {
@@ -432,8 +583,6 @@ fun ChatMessageActionSheet(
                         }
                     }
 
-                    // Chat-specific: which relays carry this message (and, for our own,
-                    // their acceptance). A secondary action, so it lives under Show More.
                     if (!note.isDraft()) {
                         SectionDivider()
                         TileRow {
@@ -443,16 +592,11 @@ fun ChatMessageActionSheet(
                         }
                     }
 
-                    // NIP-29 moderator action: pin/unpin this message in its relay group.
-                    // Only rendered (and only subscribes) when the note belongs to a group.
                     val relayGroup = remember(note) { note.inGatherers?.firstNotNullOfOrNull { it as? RelayGroupChannel } }
                     if (relayGroup != null && !note.isDraft()) {
                         RelayGroupPinTile(note, relayGroup, onDismiss, accountViewModel)
                     }
 
-                    // Concord (CORD-04 §7): pin/unpin into the channel's Pin List. Only offered to a
-                    // PIN_MESSAGES holder who can write the Control Plane (null otherwise).
-                    // Read off the main thread: it verifies the channel's whole Pin List.
                     val concordPinState by produceState<Boolean?>(null, note) {
                         value = withContext(Dispatchers.IO) { accountViewModel.account.concord.concordPinState(note) }
                     }
@@ -463,7 +607,6 @@ fun ChatMessageActionSheet(
                         TileRow {
                             val label = if (concordPinned) Res.string.relay_group_unpin_message else Res.string.relay_group_pin_message
                             ActionTile(MaterialSymbols.PushPin, stringRes(label)) {
-                                // Pinning a disappearing message (CORD-08) keeps its words past the timer: ask first.
                                 val expires = note.event?.let { ConcordDisappearing.expirationOf(it) } != null
                                 if (!concordPinned && expires) {
                                     confirmExpiringPin = true
@@ -487,8 +630,45 @@ fun ChatMessageActionSheet(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            if (!compact) Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (canUseInWindowGlassOverlay()) {
+        val anchorBounds = LocalChatActionAnchorBounds.current
+        InWindowSplitPopup(
+            anchorBounds = anchorBounds,
+            onDismiss = onDismiss,
+            topContent =
+                if (!note.isDraft()) {
+                    {
+                        ReactionChoicePopupContent(
+                            listOfReactions = orderedReactions,
+                            toRemove = matchedToRemove,
+                            onClick = sendReaction,
+                            onChangeAmount = {
+                                nav.nav(Route.UpdateReactionType)
+                                onDismiss()
+                            },
+                            onExpand = { expandedReactionPicker = true },
+                            inGlassOverlay = true,
+                        )
+                    }
+                } else {
+                    null
+                },
+            bottomModifier = Modifier.widthIn(min = 220.dp, max = 300.dp),
+            bottomContent = { optionsContent(true) },
+        )
+        return
+    }
+
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
+        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
+        maxHeightFraction = 0.9f,
+    ) {
+        optionsContent(false)
     }
 }
 
@@ -666,69 +846,4 @@ fun SectionDivider() {
     )
 }
 
-// ---------- Quick reaction + zap rows ----------
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun QuickReactionRow(
-    note: Note,
-    onDismiss: () -> Unit,
-    accountViewModel: AccountViewModel,
-    nav: INav,
-) {
-    // A geohash chat provides these so a reaction (and its "selected" highlight) stays under the
-    // anonymous per-cell identity; null (every other chat) keeps the standard account behavior.
-    val onReactOverride = LocalChatReactOverride.current
-    val actingIdentities = LocalChatActingIdentities.current
-    val reactions by accountViewModel.reactionChoicesFlow().collectAsStateWithLifecycle()
-    val myReactions =
-        remember(note, actingIdentities) {
-            if (actingIdentities != null) {
-                note.reactions
-                    .filterValues { reactors -> reactors.any { it.author?.pubkeyHex in actingIdentities } }
-                    .keys
-                    .toImmutableSet()
-            } else {
-                note.allReactionsByAuthor(accountViewModel.userProfile()).toImmutableSet()
-            }
-        }
-    // A group's custom-emoji reaction is keyed by its own encrypted copy's URL, never the pack's,
-    // so a pick is "already mine" by shortcode.
-    val myShortcodes = remember(myReactions) { myReactions.mapNotNullTo(HashSet()) { MarmotCustomEmoji.reactionShortcode(it) } }
-
-    // Wrap onto as many rows as needed (like the zap grid) rather than a single
-    // horizontally-scrolling strip, so long custom-reaction sets stay reachable.
-    FlowRow(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-    ) {
-        reactions.forEach { reactionType ->
-            ClickableBox(
-                modifier =
-                    if (reactionType in myReactions || MarmotCustomEmoji.reactionShortcode(reactionType) in myShortcodes) {
-                        MaterialTheme.colorScheme.selectedReactionBoxModifier
-                    } else {
-                        reactionBox
-                    },
-                onClick = {
-                    onReactOverride?.invoke(note, reactionType) ?: accountViewModel.reactToOrDelete(note, reactionType)
-                    onDismiss()
-                },
-            ) {
-                RenderReaction(reactionType)
-            }
-        }
-
-        ClickableBox(
-            modifier = reactionBox,
-            onClick = {
-                nav.nav(Route.UpdateReactionType)
-                onDismiss()
-            },
-        ) {
-            ChangeReactionIcon(Size28Modifier, MaterialTheme.colorScheme.placeholderText)
-        }
-    }
-}
+// ---------- Quick reaction row moved into ReactionChoicePopupContent ----------

@@ -26,6 +26,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.vitorpamplona.amethyst.commons.browser.SearchEngines
@@ -34,6 +35,7 @@ import com.vitorpamplona.amethyst.commons.model.BooleanType
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.ConnectivityType
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_ANIMATED_TABS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_BARS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_TOASTS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_SHOW_POST_REACTIONS
@@ -53,7 +55,9 @@ import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_YOU_BADGE_ENABLED
 import com.vitorpamplona.amethyst.commons.model.FeatureSetType
 import com.vitorpamplona.amethyst.commons.model.FontFamilyType
 import com.vitorpamplona.amethyst.commons.model.FontSizeType
+import com.vitorpamplona.amethyst.commons.model.MAX_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MAX_THREAD_LINE_GAP_DP
+import com.vitorpamplona.amethyst.commons.model.MIN_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MIN_THREAD_LINE_GAP_DP
 import com.vitorpamplona.amethyst.commons.model.NavigationLayoutType
 import com.vitorpamplona.amethyst.commons.model.NoteLayoutType
@@ -192,6 +196,7 @@ class UiSettingsStore(
         val UI_MODERN_FLOATING_TOASTS = booleanPreferencesKey("ui.modern_floating_toasts")
         val UI_MODERN_ANIMATED_TABS = booleanPreferencesKey("ui.modern_animated_tabs")
         val UI_MODERN_SHOW_POST_REACTIONS = booleanPreferencesKey("ui.modern_show_post_reactions")
+        val UI_MODERN_BLUR_RADIUS_DP = floatPreferencesKey("ui.modern_blur_radius_dp")
 
         private fun decodeOptionalThreadColor(raw: String?): ThreadLevelColor? = raw?.trim()?.let { name -> ThreadLevelColor.entries.firstOrNull { it.name == name } }
 
@@ -304,6 +309,10 @@ class UiSettingsStore(
                 modernFloatingToasts = preferences[UI_MODERN_FLOATING_TOASTS] ?: DEFAULT_MODERN_FLOATING_TOASTS,
                 modernAnimatedTabs = preferences[UI_MODERN_ANIMATED_TABS] ?: DEFAULT_MODERN_ANIMATED_TABS,
                 modernShowPostReactions = preferences[UI_MODERN_SHOW_POST_REACTIONS] ?: DEFAULT_MODERN_SHOW_POST_REACTIONS,
+                modernBlurRadiusDp =
+                    (preferences[UI_MODERN_BLUR_RADIUS_DP] ?: DEFAULT_MODERN_BLUR_RADIUS_DP)
+                        .let { if (it.isFinite()) it else DEFAULT_MODERN_BLUR_RADIUS_DP }
+                        .coerceIn(MIN_MODERN_BLUR_RADIUS_DP, MAX_MODERN_BLUR_RADIUS_DP),
             )
         }
 
@@ -376,6 +385,7 @@ class UiSettingsStore(
             preferences[UI_MODERN_FLOATING_TOASTS] = sharedSettings.modernFloatingToasts
             preferences[UI_MODERN_ANIMATED_TABS] = sharedSettings.modernAnimatedTabs
             preferences[UI_MODERN_SHOW_POST_REACTIONS] = sharedSettings.modernShowPostReactions
+            preferences[UI_MODERN_BLUR_RADIUS_DP] = sharedSettings.modernBlurRadiusDp
         }
 
         /**

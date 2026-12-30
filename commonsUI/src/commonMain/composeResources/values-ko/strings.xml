@@ -12432,4 +12432,16 @@
     <string name="modern_show_post_reactions_description">각 게시물의 작업 줄 바로 위에 반응 이모지 알약을 표시합니다</string>
     <string name="quick_action_quote_text">텍스트 인용</string>
     <string name="quote_select_text_hint">인용할 텍스트를 선택하세요</string>
+    <string name="modern_blur_intensity">흐림 강도</string>
+    <string name="modern_blur_intensity_description">반투명 바 및 팝업의 반투명 흐림 강도를 조정합니다</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d에 추가됨</string>
+    <string name="messages_tab_personal">개인</string>
+    <string name="messages_tab_all_groups">모든 그룹</string>
+    <string name="messages_tab_requests">요청</string>
+    <string name="messages_tab_personal_hint">1대1 다이렉트 메시지</string>
+    <string name="messages_tab_all_groups_hint">그룹 DM, Marmot, NIP-29, 공개, Concord, cordn, 지오해시 및 임시 채팅</string>
+    <string name="messages_tab_requests_hint">미수락 메시지 요청 및 대기 중인 초대</string>
+    <string name="messages_tab_archived_hint">보관된 Marmot 채팅</string>
+    <string name="clear_quote">인용 지우기</string>
+    <string name="scroll_to_bottom">ë§¨ ìëë¡ ì¤í¬ë¡¤</string>
 </resources>

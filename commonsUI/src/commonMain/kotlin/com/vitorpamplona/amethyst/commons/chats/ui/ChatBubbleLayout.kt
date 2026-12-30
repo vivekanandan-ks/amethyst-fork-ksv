@@ -20,7 +20,8 @@
  */
 package com.vitorpamplona.amethyst.commons.chats.ui
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -42,7 +43,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +57,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -80,20 +81,35 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
+import com.vitorpamplona.amethyst.commons.ui.components.LocalAnimationsEnabled
 import com.vitorpamplona.amethyst.commons.ui.note.CommentIcon
+import com.vitorpamplona.amethyst.commons.ui.note.LocalCurrentNoteParentId
+import com.vitorpamplona.amethyst.commons.ui.note.LocalQuoteJump
 import com.vitorpamplona.amethyst.commons.ui.richtext.LocalBlankLineScale
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatAuthorAvatarSize
-import com.vitorpamplona.amethyst.commons.ui.theme.ChatBubbleMaxSizeModifier
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HIGHLIGHT_GLOW_DURATION_MS
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HighlightMorphController
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphController
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphTarget
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.THREAD_SEARCH_HIGHLIGHT_ALPHA
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.computeHighlightAlpha
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.highlightMorphSurface
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightMorphController
 import com.vitorpamplona.amethyst.commons.ui.theme.ChatPaddingGroupedModifier
 import com.vitorpamplona.amethyst.commons.ui.theme.ChatPaddingInnerQuoteModifier
 import com.vitorpamplona.amethyst.commons.ui.theme.ChatPaddingModifier
@@ -107,18 +123,9 @@ import com.vitorpamplona.amethyst.commons.ui.theme.chatDraftBackground
 import com.vitorpamplona.amethyst.commons.ui.theme.messageBubbleLimits
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-
-// Half the height of a reaction chip, so the chip row overlaps the bubble by
-// exactly its own vertical center.
-private val ChatChipOverlapArrangement = Arrangement.spacedBy((-12).dp)
-
-// Extra space reserved at the bottom of a bubble that has overlapping chips but no
-// footer, so the chips ride over padding instead of the last line of text. The bubble
-// already has 6dp bottom padding; the chips poke ~12dp in, so ~8dp more clears them.
-private val ChatChipOverlapReserve = 8.dp
+import kotlin.math.roundToInt
 
 // The column the author face sits in, beside a group chat's bubbles, and its gap to them.
 private val ChatAuthorGutterModifier = Modifier.width(ChatAuthorAvatarSize)
@@ -146,7 +153,6 @@ private val ChatCompactRowInset = Modifier.padding(horizontal = 4.dp, vertical =
 
 // ChatChipFlowRow insets its chips 8dp so they clear a bubble's rounded corner; with no bubble
 // that inset only knocks them off the text's left edge.
-private val ChatChipBubbleInsetUndo = Modifier.offset(x = (-8).dp)
 
 // OPEN (AI-assistant style): someone else's message is open text with no bubble. A message's own
 // blank lines are ~20dp tall, so messages need at least that between them to read as separate.
@@ -244,26 +250,27 @@ fun ChatBubbleLayout(
             mutableStateOf(bubble.compositeOver(base))
         }
 
-    val highlightActive = remember { mutableStateOf(false) }
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val bubbleGlow = remember(shouldHighlight, animationsEnabled) { Animatable(if (!shouldHighlight || !animationsEnabled) 1f else 0f) }
 
-    LaunchedEffect(shouldHighlight) {
-        if (shouldHighlight) {
-            highlightActive.value = true
-            delay(1500)
-            highlightActive.value = false
-            onHighlightFinished?.invoke()
+    LaunchedEffect(shouldHighlight, animationsEnabled) {
+        if (shouldHighlight && animationsEnabled) {
+            bubbleGlow.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = HIGHLIGHT_GLOW_DURATION_MS, easing = LinearEasing),
+            )
         }
     }
 
-    val highlightColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.3f)
+    val highlightAlpha = computeHighlightAlpha(THREAD_SEARCH_HIGHLIGHT_ALPHA, bubbleGlow.value)
+    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = highlightAlpha)
     // An open row has no fill of its own: it rests fully transparent and only the scroll-to
-    // highlight tints it, fading in and back out like a bubble's would.
+    // highlight tints it, settling at 0.22f until the next jump.
     val restingColor = if (openRow) bgColor.value.copy(alpha = 0f) else bgColor.value
-    val animatedColor by animateColorAsState(
-        targetValue = if (highlightActive.value) highlightColor.compositeOver(bgColor.value) else restingColor,
-        animationSpec = tween(durationMillis = if (highlightActive.value) 300 else 800),
-        label = "highlightAnimation",
-    )
+    val animatedColor = if (shouldHighlight) highlightColor.compositeOver(bgColor.value) else restingColor
+    val morphTargetId = if (innerQuote) "" else LocalHighlightMorphTarget.current?.itemId.orEmpty()
+    val morphQuery = if (innerQuote) "" else LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+    val morphController = rememberHighlightMorphController(morphTargetId, morphQuery)
 
     val haptic = LocalHapticFeedback.current
 
@@ -401,6 +408,10 @@ fun ChatBubbleLayout(
 
         CompositionLocalProvider(
             LocalBlankLineScale provides if (layout == ChatLayoutType.BUBBLES) LocalBlankLineScale.current else CHAT_OPEN_BLANK_LINE_SCALE,
+            LocalHighlightMorphTarget provides if (innerQuote) null else LocalHighlightMorphTarget.current,
+            LocalHighlightMorphController provides morphController,
+            LocalCurrentNoteParentId provides if (innerQuote) null else LocalCurrentNoteParentId.current,
+            LocalQuoteJump provides if (innerQuote) null else LocalQuoteJump.current,
         ) {
             when {
                 innerQuote && layout != ChatLayoutType.BUBBLES -> {
@@ -425,6 +436,7 @@ fun ChatBubbleLayout(
                         modifier = swipeModifier,
                         repeatsAuthorAbove = groupPosition.isConnectedAbove,
                         animatedColor = animatedColor,
+                        morphController = morphController,
                         bgColor = bgColor,
                         onClick = onClick,
                         onDoubleTap = onDoubleTap,
@@ -442,6 +454,7 @@ fun ChatBubbleLayout(
                         modifier = swipeModifier,
                         drawAuthorInfo = drawAuthorInfo,
                         animatedColor = animatedColor,
+                        morphController = morphController,
                         bgColor = bgColor,
                         onClick = onClick,
                         onDoubleTap = onDoubleTap,
@@ -473,11 +486,13 @@ fun ChatBubbleLayout(
                         InnerChatBubble(
                             isLoggedInUser = isLoggedInUser,
                             innerQuote = innerQuote,
+                            hasAvatarGutter = authorAvatar != null && !isLoggedInUser && !innerQuote,
                             drawAuthorInfo = drawAuthorInfo,
                             groupPosition = groupPosition,
                             transparentBubble = transparentBubble,
                             animatedColor = animatedColor,
-                            highlightActive = highlightActive.value,
+                            highlightActive = shouldHighlight,
+                            morphController = morphController,
                             bgColor = bgColor,
                             onClick = onClick,
                             onDoubleTap = onDoubleTap,
@@ -500,11 +515,13 @@ fun ChatBubbleLayout(
 private fun InnerChatBubble(
     isLoggedInUser: Boolean,
     innerQuote: Boolean,
+    hasAvatarGutter: Boolean,
     drawAuthorInfo: Boolean,
     groupPosition: ChatGroupPosition,
     transparentBubble: Boolean,
     animatedColor: Color,
     highlightActive: Boolean,
+    morphController: HighlightMorphController?,
     bgColor: MutableState<Color>,
     onClick: () -> Boolean,
     onDoubleTap: (() -> Unit)?,
@@ -517,25 +534,25 @@ private fun InnerChatBubble(
 ) {
     val press = rememberChatPress(onClick, onDoubleTap)
     val pressScale by press.scale
+    val maxBubbleWidth = rememberTelegramBubbleMaxWidth(hasAvatarGutter)
 
     Column(
         horizontalAlignment = if (isLoggedInUser) Alignment.End else Alignment.Start,
-        // Negative spacing pulls the reaction chips up so their vertical center
-        // rides the bubble's bottom border instead of floating detached below it.
-        verticalArrangement = if (reactionsRow != null) ChatChipOverlapArrangement else Arrangement.Top,
-        modifier = if (innerQuote) Modifier else ChatBubbleMaxSizeModifier,
+        modifier = if (innerQuote) Modifier else Modifier.widthIn(max = maxBubbleWidth),
     ) {
         Surface(
             // Jumbo emoji show bare; the scroll-to highlight still tints them.
             color = if (transparentBubble && !highlightActive) Color.Transparent else animatedColor,
             shape = chatBubbleShapeFor(isLoggedInUser, if (innerQuote) ChatGroupPosition.SINGLE else groupPosition),
             modifier =
-                press.modifier.graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                },
+                press.modifier
+                    .captureAnchorWhenOpen(press)
+                    .graphicsLayer {
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    },
         ) {
-            Column(modifier = messageBubbleLimits, verticalArrangement = RowColSpacing5dp) {
+            Column(modifier = Modifier.highlightMorphSurface(morphController, startCorner = 12.dp).then(messageBubbleLimits), verticalArrangement = RowColSpacing5dp) {
                 if (drawAuthorInfo) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -548,31 +565,67 @@ private fun InnerChatBubble(
 
                 inner(bgColor)
 
-                if (footerRow != null) {
-                    // Mirror the footer with the bubble so it sits on the same
-                    // center-facing edge for both sides: the left for the logged-in user's
-                    // own (right-aligned) bubbles, the right for everyone else's.
-                    Box(modifier = Modifier.align(if (isLoggedInUser) Alignment.Start else Alignment.End)) {
-                        footerRow()
+                when {
+                    reactionsRow != null && footerRow != null -> {
+                        // Place reactions and footer on one bottom-aligned row (Telegram-style) so
+                        // bursts with a timestamp don't leave a dangling gap beneath reaction chips.
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.align(if (isLoggedInUser) Alignment.End else Alignment.Start),
+                        ) {
+                            if (isLoggedInUser) {
+                                footerRow()
+                                Box(Modifier.weight(1f, fill = false)) { reactionsRow() }
+                            } else {
+                                Box(Modifier.weight(1f, fill = false)) { reactionsRow() }
+                                footerRow()
+                            }
+                        }
                     }
-                } else if (reactionsRow != null) {
-                    // No footer to sit over — reserve space so the overlapping chips don't
-                    // cover the last line of text.
-                    Spacer(Modifier.height(ChatChipOverlapReserve))
+
+                    reactionsRow != null -> {
+                        reactionsRow()
+                    }
+
+                    footerRow != null -> {
+                        // Mirror the footer with the bubble so it sits on the same
+                        // center-facing edge for both sides: the left for the logged-in user's
+                        // own (right-aligned) bubbles, the right for everyone else's.
+                        Box(modifier = Modifier.align(if (isLoggedInUser) Alignment.Start else Alignment.End)) {
+                            footerRow()
+                        }
+                    }
                 }
             }
         }
-
-        reactionsRow?.invoke()
     }
 
     ChatActionMenuHost(press, actionMenu)
 }
 
 /** Tap, long-press (the action menu) and double-tap handling shared by every chat layout. */
+val LocalChatActionAnchorBounds = compositionLocalOf<IntRect?> { null }
+
+private val ChatBubbleMaxDesktopWidth = 460.dp
+private val ChatBubbleMinWidth = 180.dp
+
+@Composable
+private fun rememberTelegramBubbleMaxWidth(hasAvatarGutter: Boolean): Dp {
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val density = LocalDensity.current
+    return remember(windowWidthPx, density, hasAvatarGutter) {
+        val windowDp = with(density) { windowWidthPx.toDp() }
+        // Match Telegram ChatMessageCell margins: subtract side margin + avatar gutter, cap on desktop.
+        val reserved = if (hasAvatarGutter) 112.dp else 72.dp
+        (windowDp - reserved).coerceIn(ChatBubbleMinWidth, ChatBubbleMaxDesktopWidth)
+    }
+}
+
 private class ChatPressState(
     val modifier: Modifier,
     val popupExpanded: MutableState<Boolean>,
+    val anchorBounds: MutableState<IntRect?>,
     val scale: State<Float>,
 )
 
@@ -584,6 +637,7 @@ private fun rememberChatPress(
 ): ChatPressState {
     val haptic = LocalHapticFeedback.current
     val popupExpanded = remember { mutableStateOf(false) }
+    val anchorBounds = remember { mutableStateOf<IntRect?>(null) }
 
     val pressInteractionSource = remember { MutableInteractionSource() }
     val isPressed by pressInteractionSource.collectIsPressedAsState()
@@ -635,8 +689,19 @@ private fun rememberChatPress(
                 )
         }
 
-    return remember(clickableModifier, pressScale) { ChatPressState(clickableModifier, popupExpanded, pressScale) }
+    return remember(clickableModifier, pressScale) { ChatPressState(clickableModifier, popupExpanded, anchorBounds, pressScale) }
 }
+
+private fun Modifier.captureAnchorWhenOpen(press: ChatPressState): Modifier =
+    if (!press.popupExpanded.value) {
+        this
+    } else {
+        onGloballyPositioned { coords ->
+            if (!coords.isAttached) return@onGloballyPositioned
+            val r = coords.boundsInRoot()
+            press.anchorBounds.value = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+        }
+    }
 
 @Composable
 private fun ChatActionMenuHost(
@@ -644,8 +709,11 @@ private fun ChatActionMenuHost(
     actionMenu: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
     if (press.popupExpanded.value) {
-        actionMenu {
-            press.popupExpanded.value = false
+        CompositionLocalProvider(LocalChatActionAnchorBounds provides press.anchorBounds.value) {
+            actionMenu {
+                press.popupExpanded.value = false
+                press.anchorBounds.value = null
+            }
         }
     }
 }
@@ -660,6 +728,7 @@ private fun CompactChatLine(
     modifier: Modifier,
     repeatsAuthorAbove: Boolean,
     animatedColor: Color,
+    morphController: HighlightMorphController?,
     bgColor: MutableState<Color>,
     onClick: () -> Boolean,
     onDoubleTap: (() -> Unit)?,
@@ -678,6 +747,8 @@ private fun CompactChatLine(
                 .fillMaxWidth()
                 .clip(ChatCompactRowShape)
                 .background(animatedColor)
+                .highlightMorphSurface(morphController, startCorner = 6.dp)
+                .captureAnchorWhenOpen(press)
                 .then(press.modifier)
                 .then(ChatCompactRowInset),
         verticalAlignment = Alignment.Top,
@@ -702,9 +773,7 @@ private fun CompactChatLine(
             CompositionLocalProvider(LocalChatJumboEmoji provides false) {
                 inner(bgColor)
             }
-            if (reactionsRow != null) {
-                Box(ChatChipBubbleInsetUndo) { reactionsRow() }
-            }
+            reactionsRow?.invoke()
             footerRow?.invoke()
         }
     }
@@ -722,6 +791,7 @@ private fun OpenChatMessage(
     modifier: Modifier,
     drawAuthorInfo: Boolean,
     animatedColor: Color,
+    morphController: HighlightMorphController?,
     bgColor: MutableState<Color>,
     onClick: () -> Boolean,
     onDoubleTap: (() -> Unit)?,
@@ -742,6 +812,8 @@ private fun OpenChatMessage(
                 .then(ChatOpenMaxWidth)
                 .clip(ChatOpenRowShape)
                 .background(animatedColor)
+                .highlightMorphSurface(morphController, startCorner = 6.dp)
+                .captureAnchorWhenOpen(press)
                 .then(press.modifier)
                 .then(ChatOpenRowInset),
         verticalArrangement = ChatOpenStackSpacing,
@@ -760,9 +832,7 @@ private fun OpenChatMessage(
 
         inner(bgColor)
 
-        if (reactionsRow != null) {
-            Box(ChatChipBubbleInsetUndo) { reactionsRow() }
-        }
+        reactionsRow?.invoke()
 
         if (footerRow != null) {
             footerRow()
@@ -801,6 +871,7 @@ private fun ChatQuoteBlock(
                 .clip(ChatQuoteBlockShape)
                 .background(if (filled) animatedColor else Color.Transparent)
                 .drawBehind { drawRect(barColor, size = Size(ChatQuoteBarWidth.toPx(), size.height)) }
+                .captureAnchorWhenOpen(press)
                 .then(press.modifier)
                 .then(ChatQuoteBlockInset),
         verticalArrangement = RowColSpacing5dp,

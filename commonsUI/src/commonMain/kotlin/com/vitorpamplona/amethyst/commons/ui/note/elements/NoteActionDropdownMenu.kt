@@ -284,16 +284,18 @@ private fun Submenu(
         }
     }
 
-    if (canUseInWindowGlassOverlay() && anchorBounds != null) {
-        InWindowAnchoredPopup(
-            anchorBounds = anchorBounds,
-            onDismiss = onClose,
-            shape = RoundedCornerShape(20.dp),
-            placeBeside = true,
-            interceptOutsideClicks = takeFocus,
-            extraOffset = IntOffset(0, -insetPx),
-        ) {
-            RoundedMenuColumn { menuItems() }
+    if (canUseInWindowGlassOverlay()) {
+        if (anchorBounds != null) {
+            InWindowAnchoredPopup(
+                anchorBounds = anchorBounds,
+                onDismiss = onClose,
+                shape = RoundedCornerShape(20.dp),
+                placeBeside = true,
+                interceptOutsideClicks = takeFocus,
+                extraOffset = IntOffset(0, -insetPx),
+            ) {
+                RoundedMenuColumn { menuItems() }
+            }
         }
         return
     }

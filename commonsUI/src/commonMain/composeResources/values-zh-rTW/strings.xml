@@ -12432,4 +12432,16 @@
     <string name="modern_show_post_reactions_description">直接在每則貼文的操作列上方顯示回應表情膠囊</string>
     <string name="quick_action_quote_text">引用文字</string>
     <string name="quote_select_text_hint">選擇要引用的文字</string>
+    <string name="modern_blur_intensity">模糊強度</string>
+    <string name="modern_blur_intensity_description">調整半透明列與彈出視窗的毛玻璃模糊強度</string>
+    <string name="emoji_added_in_packs">已新增至 %1$d/%2$d</string>
+    <string name="messages_tab_personal">私訊</string>
+    <string name="messages_tab_all_groups">所有群組</string>
+    <string name="messages_tab_requests">請求</string>
+    <string name="messages_tab_personal_hint">一對一私訊</string>
+    <string name="messages_tab_all_groups_hint">群組私訊、Marmot、NIP-29、公開、Concord、cordn、地理雜湊和臨時聊天</string>
+    <string name="messages_tab_requests_hint">未接受的訊息請求和待處理邀請</string>
+    <string name="messages_tab_archived_hint">已封存的 Marmot 聊天</string>
+    <string name="clear_quote">清除引用</string>
+    <string name="scroll_to_bottom">æ²åè³åºé¨</string>
 </resources>

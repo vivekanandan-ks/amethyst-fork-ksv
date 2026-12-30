@@ -30,12 +30,15 @@ import com.vitorpamplona.amethyst.commons.model.AccentColorType
 import com.vitorpamplona.amethyst.commons.model.BooleanType
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.ConnectivityType
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_COLORS_ENABLED
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_LEVEL_COLORS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_LINE_GAP_DP
 import com.vitorpamplona.amethyst.commons.model.FeatureSetType
 import com.vitorpamplona.amethyst.commons.model.FontSizeType
+import com.vitorpamplona.amethyst.commons.model.MAX_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MAX_THREAD_LINE_GAP_DP
+import com.vitorpamplona.amethyst.commons.model.MIN_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MIN_THREAD_LINE_GAP_DP
 import com.vitorpamplona.amethyst.commons.model.NavigationLayoutType
 import com.vitorpamplona.amethyst.commons.model.NoteLayoutType
@@ -118,6 +121,7 @@ class UiSettingsStoreTest {
             assertTrue(settings.modernFloatingToasts)
             assertTrue(settings.modernAnimatedTabs)
             assertTrue(settings.modernShowPostReactions)
+            assertEquals(DEFAULT_MODERN_BLUR_RADIUS_DP, settings.modernBlurRadiusDp)
 
             // and the ones that default off
             assertFalse(settings.showHomeConversationsTab)
@@ -262,6 +266,7 @@ class UiSettingsStoreTest {
                     modernFloatingToasts = false,
                     modernAnimatedTabs = false,
                     modernShowPostReactions = false,
+                    modernBlurRadiusDp = 32f,
                 )
 
             store.save(settings)
@@ -306,6 +311,13 @@ class UiSettingsStoreTest {
 
             raw.edit { it[UiSettingsStore.UI_THREAD_LINE_GAP_DP] = -4 }
             assertEquals(MIN_THREAD_LINE_GAP_DP, UiSettingsStore(raw).load()!!.threadLineGapDp)
+
+            raw.edit { it[UiSettingsStore.UI_MODERN_BLUR_RADIUS_DP] = 999f }
+            assertEquals(MAX_MODERN_BLUR_RADIUS_DP, UiSettingsStore(raw).load()!!.modernBlurRadiusDp)
+            raw.edit { it[UiSettingsStore.UI_MODERN_BLUR_RADIUS_DP] = 1f }
+            assertEquals(MIN_MODERN_BLUR_RADIUS_DP, UiSettingsStore(raw).load()!!.modernBlurRadiusDp)
+            raw.edit { it[UiSettingsStore.UI_MODERN_BLUR_RADIUS_DP] = Float.NaN }
+            assertEquals(DEFAULT_MODERN_BLUR_RADIUS_DP, UiSettingsStore(raw).load()!!.modernBlurRadiusDp)
         }
 
     /**

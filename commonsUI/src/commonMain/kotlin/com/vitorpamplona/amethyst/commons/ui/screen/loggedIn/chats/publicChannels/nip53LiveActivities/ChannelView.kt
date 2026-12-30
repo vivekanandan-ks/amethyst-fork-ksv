@@ -33,11 +33,12 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberViewModel
 import com.vitorpamplona.amethyst.commons.ui.feeds.WatchLifecycleAndUpdateModel
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadLiveActivityChannel
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatRoomVouches
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities.ShowVideoStreaming
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip53LiveActivities.header.LiveStreamGoalHeader
@@ -123,43 +124,50 @@ fun LiveActivityChannelView(
     WatchLifecycleAndUpdateModel(feedViewModel)
     ChannelFilterAssemblerSubscription(channel, accountViewModel.dataSources().channel, accountViewModel)
 
-    ChatOverlayContainer(
-        topBanner = {
-            ShowVideoStreaming(channel, accountViewModel)
-            NestJoinCard(channel, accountViewModel, nav)
-            LiveStreamTopZappers(channel, accountViewModel, nav)
-            LiveStreamGoalHeader(channel, accountViewModel, nav)
-        },
-        bottomOverlay = {
-            EditFieldRow(
-                newPostModel,
-                accountViewModel,
-                onSendNewMessage = feedViewModel.feedState::sendToTop,
-                nav,
-            )
-        },
-    ) { listContentPadding, dayIndicatorTopOffset ->
-        // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
-        val channelState by channel
-            .flow()
-            .metadata.stateFlow
-            .collectAsStateWithLifecycle()
-        val vouches = remember(channelState) { ChatRoomVouches(setOf(channel.address.pubKeyHex) + channel.participantKeys()) }
-        val onQuotePrefill =
-            remember(newPostModel) {
-                { note: Note, md: String ->
-                    newPostModel.reply(note)
-                    appendChatQuote(newPostModel.message, md)
-                }
+    val replyBridge = remember(newPostModel) { ChatComposerReplyBridge() }
+    val onQuotePrefill =
+        remember(newPostModel, replyBridge) {
+            { note: Note, md: String ->
+                newPostModel.reply(note)
+                replyBridge.applyQuote(newPostModel.message, note, md)
             }
-        CompositionLocalProvider(LocalChatQuotePrefill provides onQuotePrefill) {
+        }
+    CompositionLocalProvider(
+        LocalChatComposerReplyBridge provides replyBridge,
+        LocalChatQuotePrefill provides onQuotePrefill,
+    ) {
+        ChatOverlayContainer(
+            topBanner = {
+                ShowVideoStreaming(channel, accountViewModel)
+                NestJoinCard(channel, accountViewModel, nav)
+                LiveStreamTopZappers(channel, accountViewModel, nav)
+                LiveStreamGoalHeader(channel, accountViewModel, nav)
+            },
+            bottomOverlay = {
+                EditFieldRow(
+                    newPostModel,
+                    accountViewModel,
+                    onSendNewMessage = feedViewModel.feedState::sendToTop,
+                    nav,
+                )
+            },
+        ) { listContentPadding, dayIndicatorTopOffset ->
+            // Who the room vouches for, rebuilt when its metadata changes (a new speaker, member).
+            val channelState by channel
+                .flow()
+                .metadata.stateFlow
+                .collectAsStateWithLifecycle()
+            val vouches = remember(channelState) { ChatRoomVouches(setOf(channel.address.pubKeyHex) + channel.participantKeys()) }
             RefreshingChatroomFeedView(
                 feedContentState = feedViewModel.feedState,
                 accountViewModel = accountViewModel,
                 nav = nav,
                 routeForLastRead = "Channel/${channel.address.toValue()}",
                 avoidDraft = newPostModel.draftTag,
-                onWantsToReply = newPostModel::reply,
+                onWantsToReply = { note ->
+                    newPostModel.reply(note)
+                    replyBridge.requestFocus()
+                },
                 onWantsToEditDraft = newPostModel::editFromDraft,
                 collapseOutsideNetwork = vouches,
                 contentPadding = listContentPadding,

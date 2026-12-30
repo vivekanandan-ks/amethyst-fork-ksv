@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">ஒவ்வொரு பதிவின் செயல் வரிக்கு மேலேயே எதிர்வினை எமோஜி பில்களைக் காட்டு</string>
     <string name="quick_action_quote_text">உரையை மேற்கோளிடு</string>
     <string name="quote_select_text_hint">மேற்கோளிட உரையைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="modern_blur_intensity">மங்கலாக்கும் தீவிரம்</string>
+    <string name="modern_blur_intensity_description">ஒளிபுகும் பட்டைகள் மற்றும் பாப்அப்களின் மங்கலாக்கும் வலிமையை சரிசெய்யவும்</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d இல் சேர்க்கப்பட்டது</string>
+    <string name="messages_tab_personal">தனிப்பட்டவை</string>
+    <string name="messages_tab_all_groups">அனைத்து குழுக்கள்</string>
+    <string name="messages_tab_requests">கோரிக்கைகள்</string>
+    <string name="messages_tab_personal_hint">1-க்கு-1 நேரடிச் செய்திகள்</string>
+    <string name="messages_tab_all_groups_hint">குழு DMகள், Marmot, NIP-29, பொது, Concord, cordn, ஜியோஹாஷ் மற்றும் தற்காலிக அரட்டைகள்</string>
+    <string name="messages_tab_requests_hint">ஏற்கப்படாத செய்தி கோரிக்கைகள் மற்றும் நிலுவை அழைப்புகள்</string>
+    <string name="messages_tab_archived_hint">காப்பகப்படுத்தப்பட்ட Marmot அரட்டைகள்</string>
+    <string name="clear_quote">மேற்கோளை நீக்கு</string>
+    <string name="scroll_to_bottom">à®à¯à®´à¯ à®¨à®à®°à¯à®¤à¯à®¤à¯</string>
 </resources>

@@ -15092,4 +15092,16 @@
     <string name="modern_show_post_reactions_description">عرض رموز التفاعل التعبيرية مباشرة فوق صف الإجراءات في كل منشور</string>
     <string name="quick_action_quote_text">اقتباس نص</string>
     <string name="quote_select_text_hint">اختر نصًا للاقتباس</string>
+    <string name="modern_blur_intensity">شدة التمويه</string>
+    <string name="modern_blur_intensity_description">ضبط قوة التمويه الضبابي للأشرطة والنوافذ المنبثقة الشفافة</string>
+    <string name="emoji_added_in_packs">تمت الإضافة في %1$d/%2$d</string>
+    <string name="messages_tab_personal">شخصي</string>
+    <string name="messages_tab_all_groups">كل المجموعات</string>
+    <string name="messages_tab_requests">الطلبات</string>
+    <string name="messages_tab_personal_hint">رسائل خاصة فردية</string>
+    <string name="messages_tab_all_groups_hint">مجموعات الدردشة وMarmot وNIP-29 والعامة وConcord وcordn والموقع الجغرافي والمؤقتة</string>
+    <string name="messages_tab_requests_hint">طلبات الرسائل غير المقبولة والدعوات المعلقة</string>
+    <string name="messages_tab_archived_hint">دردشات Marmot المؤرشفة</string>
+    <string name="clear_quote">مسح الاقتباس</string>
+    <string name="scroll_to_bottom">Ø§ÙØªÙØ±ÙØ± Ø¥ÙÙ Ø§ÙØ£Ø³ÙÙ</string>
 </resources>

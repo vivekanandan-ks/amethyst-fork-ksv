@@ -12469,4 +12469,16 @@
     <string name="modern_show_post_reactions_description">直接在每条帖子的操作栏上方显示回应表情胶囊</string>
     <string name="quick_action_quote_text">引用文本</string>
     <string name="quote_select_text_hint">选择要引用的文本</string>
+    <string name="modern_blur_intensity">模糊强度</string>
+    <string name="modern_blur_intensity_description">调整半透明栏和弹出窗口的毛玻璃模糊强度</string>
+    <string name="emoji_added_in_packs">已添加到 %1$d/%2$d</string>
+    <string name="messages_tab_personal">私聊</string>
+    <string name="messages_tab_all_groups">所有群组</string>
+    <string name="messages_tab_requests">请求</string>
+    <string name="messages_tab_personal_hint">一对一私信</string>
+    <string name="messages_tab_all_groups_hint">群组私信、Marmot、NIP-29、公开、Concord、cordn、地理哈希和临时聊天</string>
+    <string name="messages_tab_requests_hint">未接受的消息请求和待处理邀请</string>
+    <string name="messages_tab_archived_hint">已归档的 Marmot 聊天</string>
+    <string name="clear_quote">清除引用</string>
+    <string name="scroll_to_bottom">æ»å¨å°åºé¨</string>
 </resources>

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,10 +38,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vitorpamplona.amethyst.commons.chats.rooms.MessagesFolder
+import com.vitorpamplona.amethyst.commons.chats.rooms.folderPinKey
+import com.vitorpamplona.amethyst.commons.chats.rooms.isRowPinnedInFolder
+import com.vitorpamplona.amethyst.commons.chats.rooms.rowLastReadRoute
+import com.vitorpamplona.amethyst.commons.chats.rooms.rowLocalUnreadCount
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
 import com.vitorpamplona.amethyst.commons.feeds.FeedState
 import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.chats.formatHistoryReachDate
+import com.vitorpamplona.amethyst.commons.model.cordnGroups.CordnGroupChatroom
 import com.vitorpamplona.amethyst.commons.model.marmotGroups.MarmotGroupChatroom
 import com.vitorpamplona.amethyst.commons.relayClient.paging.PagingStatus
 import com.vitorpamplona.amethyst.commons.resources.Res
@@ -60,6 +67,8 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.RelayReachSentinels
 import com.vitorpamplona.amethyst.commons.ui.feeds.RelayReachState
 import com.vitorpamplona.amethyst.commons.ui.feeds.SaveableFeedContentState
 import com.vitorpamplona.amethyst.commons.ui.feeds.newestFirstTailStart
+import com.vitorpamplona.amethyst.commons.ui.layouts.ChatRowFolderMeta
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChatRowFolderMeta
 import com.vitorpamplona.amethyst.commons.ui.layouts.rememberFeedContentPadding
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.rooms.ChatroomHeaderCompose
@@ -79,6 +88,7 @@ import com.vitorpamplona.quartz.nip28PublicChat.admin.ChannelMetadataEvent
 import com.vitorpamplona.quartz.nip28PublicChat.message.ChannelMessageEvent
 import com.vitorpamplona.quartz.utils.Log
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -90,6 +100,8 @@ fun ChatroomListFeedView(
     scrollStateKey: String,
     accountViewModel: AccountViewModel,
     nav: INav,
+    folder: MessagesFolder? = null,
+    rowFilter: ((Note) -> Boolean)? = null,
 ) {
     DisposableEffect(Unit) {
         Log.d("DMPagination") { "rooms.list: OPEN" }
@@ -97,7 +109,7 @@ fun ChatroomListFeedView(
     }
     RefresheableBox(feedContentState, true) {
         SaveableFeedContentState(feedContentState, scrollStateKey) { listState ->
-            CrossFadeState(feedContentState, listState, accountViewModel, nav)
+            CrossFadeState(feedContentState, listState, accountViewModel, nav, folder, rowFilter)
         }
     }
 }
@@ -108,6 +120,8 @@ private fun CrossFadeState(
     listState: LazyListState,
     accountViewModel: AccountViewModel,
     nav: INav,
+    folder: MessagesFolder?,
+    rowFilter: ((Note) -> Boolean)?,
 ) {
     val feedState by feedContentState.feedContent.collectAsStateWithLifecycle()
 
@@ -149,7 +163,7 @@ private fun CrossFadeState(
             }
 
             is FeedState.Loaded -> {
-                FeedLoaded(state, listState, accountViewModel, nav)
+                FeedLoaded(state, listState, accountViewModel, nav, folder, rowFilter)
             }
 
             FeedState.Loading -> {
@@ -165,10 +179,38 @@ private fun FeedLoaded(
     listState: LazyListState,
     accountViewModel: AccountViewModel,
     nav: INav,
+    folder: MessagesFolder?,
+    rowFilter: ((Note) -> Boolean)?,
 ) {
     val items by loaded.feed.collectAsStateWithLifecycle()
 
     val myPubKey = accountViewModel.userProfile().pubkeyHex
+    val account = accountViewModel.account
+    val emptyPins = remember { emptySet<String>() }
+    val emptyPinFlow = remember { MutableStateFlow(emptyPins) }
+    val localPins by (if (folder != null) account.localChatPins.flowFor(folder) else emptyPinFlow).collectAsStateWithLifecycle()
+    val syncedDmPins by accountViewModel.pinnedChatroomsFlow().collectAsStateWithLifecycle()
+    val marmotSettings by accountViewModel.marmotChatSettingsFlow().collectAsStateWithLifecycle()
+    val displayList =
+        remember(items, rowFilter, folder, localPins, syncedDmPins, marmotSettings.pinned, myPubKey) {
+            val filtered = if (rowFilter != null) items.list.filter(rowFilter) else items.list
+            if (folder == null) {
+                filtered
+            } else {
+                filtered
+                    .map { note ->
+                        Triple(
+                            note,
+                            isRowPinnedInFolder(note, folder, myPubKey, account, localPins, syncedDmPins, marmotSettings.pinned),
+                            note.createdAt() ?: 0L,
+                        )
+                    }.sortedWith(
+                        compareByDescending<Triple<Note, Boolean, Long>> { it.second }
+                            .thenByDescending { it.third }
+                            .thenBy { it.first.idHex },
+                    ).map { it.first }
+            }
+        }
 
     val giftWrapsHistory = remember(accountViewModel) { accountViewModel.dataSources().account.giftWrapsHistory }
     val nip04History = remember(accountViewModel) { accountViewModel.dataSources().chatroomList.nip04History }
@@ -181,8 +223,8 @@ private fun FeedLoaded(
     val user = accountViewModel.userProfile()
     val nip17Name = stringRes(Res.string.chats_history_proto_nip17)
     val nip04Name = stringRes(Res.string.chats_history_proto_nip04)
-    val oldestNip17Index = items.list.indexOfLast { it.event is ChatroomKeyable && it.event !is EncryptedDmEvent }
-    val oldestNip04Index = items.list.indexOfLast { it.event is EncryptedDmEvent }
+    val oldestNip17Index = displayList.indexOfLast { it.event is ChatroomKeyable && it.event !is EncryptedDmEvent }
+    val oldestNip04Index = displayList.indexOfLast { it.event is EncryptedDmEvent }
 
     // Each relay's window limit, carrying the advance() that pulls its OWN next page. Placed in the list
     // at its reached depth as a sentinel (see RelayReachMarkers): a relay pages only while its
@@ -208,8 +250,8 @@ private fun FeedLoaded(
     // unpinned row on. Markers and sentinels only use that part; otherwise a relay's cursor also matched
     // a gap among the pinned rooms and its marker showed twice.
     val markerTimes =
-        remember(items) {
-            val times = items.list.map { it.createdAt() }
+        remember(displayList) {
+            val times = displayList.map { it.createdAt() }
             val start = newestFirstTailStart(times)
             times.mapIndexed { i, t -> if (i < start) null else t }
         }
@@ -232,15 +274,46 @@ private fun FeedLoaded(
         state = listState,
     ) {
         itemsIndexed(
-            items.list,
+            displayList,
             key = { _, item -> chatroomLazyKey(item, myPubKey) },
         ) { index, item ->
-            Row(Modifier.fillMaxWidth()) {
-                ChatroomHeaderCompose(
-                    item,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                )
+            val meta =
+                if (folder != null) {
+                    val pinKey = remember(item, myPubKey) { folderPinKey(item, myPubKey, account) }
+                    val isPinned = isRowPinnedInFolder(item, folder, myPubKey, account, localPins, syncedDmPins, marmotSettings.pinned)
+                    val cordnRoom = remember(item) { item.inGatherers?.firstNotNullOfOrNull { it as? CordnGroupChatroom } }
+                    val unreadCount =
+                        if (cordnRoom != null) {
+                            cordnRoom.unreadCount.collectAsStateWithLifecycle().value
+                        } else {
+                            val route = remember(item, myPubKey) { rowLastReadRoute(item, account) }
+                            val lastRead =
+                                if (route != null) {
+                                    account.loadLastReadFlow(route).collectAsStateWithLifecycle().value
+                                } else {
+                                    0L
+                                }
+                            remember(item, lastRead) {
+                                if (route != null) rowLocalUnreadCount(item, lastRead, account) else 0
+                            }
+                        }
+                    val rowShowsOwnPin =
+                        remember(item) {
+                            item.event is ChatroomKeyable ||
+                                item.inGatherers?.any { it is MarmotGroupChatroom } == true
+                        }
+                    ChatRowFolderMeta(folder, pinKey, isPinned, unreadCount, rowShowsOwnPin)
+                } else {
+                    null
+                }
+            CompositionLocalProvider(LocalChatRowFolderMeta provides meta) {
+                Row(Modifier.fillMaxWidth()) {
+                    ChatroomHeaderCompose(
+                        item,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                    )
+                }
             }
 
             // No divider between rows: the row padding already separates them, and a hairline under

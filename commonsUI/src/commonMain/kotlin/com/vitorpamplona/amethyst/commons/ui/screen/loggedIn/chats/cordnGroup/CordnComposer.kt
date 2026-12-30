@@ -38,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.vitorpamplona.amethyst.commons.audio.RecordingResult
@@ -60,6 +62,8 @@ import com.vitorpamplona.amethyst.commons.ui.actions.uploads.VoiceMessagePreview
 import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.components.rememberEnterSendsMessage
+import com.vitorpamplona.amethyst.commons.ui.components.sendOnEnter
 import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.note.creators.emojiSuggestions.WatchAndLoadMyEmojiList
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
@@ -110,7 +114,13 @@ fun CordnComposer(
     onSend: (String) -> Unit,
     /** The person's own edit of the box, with what it holds now: the typing signal's only source. */
     onUserEdit: (String) -> Unit = {},
+    /** Increment to focus the text field (e.g. when replying or after selecting a quote). */
+    focusNonce: Int = 0,
 ) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusNonce) {
+        if (focusNonce > 0) focusRequester.requestFocus()
+    }
     // `room.draft` is the persisted String — commons holds the draft and may not depend
     // on Compose UI, so it cannot hold a TextFieldState. The field owns text *and*
     // selection; these two effects keep them equal. Both writes are guarded on
@@ -214,6 +224,7 @@ fun CordnComposer(
             modifier = SuggestionListDefaultHeightChat,
         )
 
+        val enterSends = rememberEnterSendsMessage()
         val display = LocalDisplaySettings.current
         val modernField = display.modernFloatingBars || display.modernTranslucentBlur
         ThinPaddingTextField(
@@ -252,7 +263,13 @@ fun CordnComposer(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
+                    .focusRequester(focusRequester)
+                    .sendOnEnter(
+                        enabled = enterSends,
+                        isActive = { canPost },
+                        onSend = { onSend(draftState.text.toString()) },
+                        isComposing = { draftState.composition != null },
+                    ).let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it },
             shape = EditFieldBorder,
             placeholder = {
                 Text(

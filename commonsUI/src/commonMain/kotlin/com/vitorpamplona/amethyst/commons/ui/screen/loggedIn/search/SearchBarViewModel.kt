@@ -57,6 +57,7 @@ import com.vitorpamplona.amethyst.commons.search.wholeInputNip19
 import com.vitorpamplona.amethyst.commons.ui.components.namecoin.namecoinLookupTerm
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.userUriPrefixes
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.relays.common.relaySetupInfoBuilder
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.SearchHighlight
 import com.vitorpamplona.quartz.buzz.invite.BuzzInviteLink
 import com.vitorpamplona.quartz.experimental.ephemChat.chat.EphemeralChatEvent
 import com.vitorpamplona.quartz.nip01Core.core.toHexKey
@@ -82,6 +83,7 @@ import com.vitorpamplona.quartz.nip19Bech32.entities.NProfile
 import com.vitorpamplona.quartz.nip19Bech32.entities.NPub
 import com.vitorpamplona.quartz.nip19Bech32.entities.NSec
 import com.vitorpamplona.quartz.nip30CustomEmoji.pack.EmojiPackEvent
+import com.vitorpamplona.quartz.nip50Search.EventSearchMatcher
 import com.vitorpamplona.quartz.utils.Hex
 import com.vitorpamplona.quartz.utils.Rfc3986
 import com.vitorpamplona.quartz.utils.runCatchingCancellable
@@ -114,6 +116,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
+import com.vitorpamplona.quartz.nip50Search.SearchQuery as Nip50Query
 
 @Stable
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -578,6 +581,14 @@ class SearchBarViewModel(
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, WhileSubscribed(5000), EmojiSearch.Terms.EMPTY)
 
+    /** Free-text terms lifted out of operators and exclusions for note highlighting. */
+    val highlightSpec =
+        state.debounced
+            .map { input -> extractHighlightSpec(input.query) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, WhileSubscribed(5000), SearchHighlight())
+
     /**
      * Single emojis whose shortcode holds the search's terms, out of the emoji packs that match it.
      *
@@ -913,3 +924,14 @@ internal suspend fun resolvePersonNameOrNull(
         }
     }.onFailure { if (it is CancellationException) throw it }
         .getOrNull()
+
+internal fun extractHighlightSpec(query: SearchQuery): SearchHighlight {
+    val parsed = if (query.text.isBlank()) null else Nip50Query.parse(query.text)
+    val terms = parsed?.let { EventSearchMatcher.splitTerms(it.terms).toList() }.orEmpty()
+    val phrases = parsed?.phrases.orEmpty()
+    val orTerms = query.orTerms
+    val parts = (terms + phrases + orTerms).filter { it.isNotBlank() }.distinct()
+    if (parts.isEmpty()) return SearchHighlight()
+    val exact = terms.isEmpty() && orTerms.isEmpty() && phrases.size == 1
+    return SearchHighlight(query = parts.joinToString(" "), exact = exact)
+}

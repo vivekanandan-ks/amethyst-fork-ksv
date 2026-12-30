@@ -13493,4 +13493,16 @@
     <string name="modern_show_post_reactions_description">Rādīt reakciju emocijzīmju kapsulas tieši virs katra ieraksta darbību rindas</string>
     <string name="quick_action_quote_text">Citēt tekstu</string>
     <string name="quote_select_text_hint">Atlasiet tekstu citēšanai</string>
+    <string name="modern_blur_intensity">Izpludināšanas stiprums</string>
+    <string name="modern_blur_intensity_description">Pielāgot matētās izpludināšanas stiprumu caurspīdīgajām joslām un uznirstošajiem logiem</string>
+    <string name="emoji_added_in_packs">Pievienots %1$d/%2$d</string>
+    <string name="messages_tab_personal">Personīgie</string>
+    <string name="messages_tab_all_groups">Visas grupas</string>
+    <string name="messages_tab_requests">Pieprasījumi</string>
+    <string name="messages_tab_personal_hint">Tiešie ziņojumi divatā</string>
+    <string name="messages_tab_all_groups_hint">Grupu DM, Marmot, NIP-29, publiskās, Concord, cordn, geohash un īslaicīgās tērzēšanas</string>
+    <string name="messages_tab_requests_hint">Neapstiprināti ziņojumu pieprasījumi un gaidāmie uzaicinājumi</string>
+    <string name="messages_tab_archived_hint">Arhivētās Marmot tērzēšanas</string>
+    <string name="clear_quote">Notīrīt citātu</string>
+    <string name="scroll_to_bottom">RitinÄt uz leju</string>
 </resources>

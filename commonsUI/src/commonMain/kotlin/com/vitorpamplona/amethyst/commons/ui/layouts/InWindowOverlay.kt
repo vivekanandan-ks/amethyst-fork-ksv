@@ -29,6 +29,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -62,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -99,6 +99,7 @@ val LocalOverlayHost = compositionLocalOf<OverlayHostState?> { null }
 
 internal class OverlayEntry(
     val id: Any,
+    val dismissOnBackPress: Boolean,
     val onDismiss: () -> Unit,
     val content: @Composable () -> Unit,
 )
@@ -106,6 +107,9 @@ internal class OverlayEntry(
 @Stable
 class OverlayHostState {
     internal val entries = mutableStateListOf<OverlayEntry>()
+
+    // True when AmethystApp owns an active root hazeSource behind InWindowOverlayHost.
+    internal var hasBackdrop by mutableStateOf(false)
 
     internal fun add(entry: OverlayEntry) {
         entries.add(entry)
@@ -121,10 +125,10 @@ fun InWindowOverlayHost(state: OverlayHostState) {
     if (state.entries.isEmpty()) return
 
     PlatformBackHandler(onBack = {
-        state.entries
-            .lastOrNull()
-            ?.onDismiss
-            ?.invoke()
+        val top = state.entries.lastOrNull()
+        if (top != null && top.dismissOnBackPress) {
+            top.onDismiss()
+        }
     })
 
     Box(
@@ -133,10 +137,10 @@ fun InWindowOverlayHost(state: OverlayHostState) {
                 .fillMaxSize()
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                        state.entries
-                            .lastOrNull()
-                            ?.onDismiss
-                            ?.invoke()
+                        val top = state.entries.lastOrNull() ?: return@onPreviewKeyEvent false
+                        if (top.dismissOnBackPress) {
+                            top.onDismiss()
+                        }
                         true
                     } else {
                         false
@@ -155,22 +159,22 @@ fun canUseInWindowGlassOverlay(): Boolean {
     val display = LocalDisplaySettings.current
     return display.modernTranslucentBlur &&
         !display.performanceMode &&
-        LocalOverlayHost.current != null &&
-        LocalChromeHazeState.current != null &&
+        LocalOverlayHost.current?.hasBackdrop == true &&
         HazeBlurDefaults.isBlurEnabledByDefault()
 }
 
 @Composable
 private fun RegisterOverlay(
     onDismiss: () -> Unit,
+    dismissOnBackPress: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val host = LocalOverlayHost.current ?: return
     val id = remember { Any() }
     val currentDismiss by rememberUpdatedState(onDismiss)
     val currentContent by rememberUpdatedState(content)
-    DisposableEffect(host, id) {
-        host.add(OverlayEntry(id, onDismiss = { currentDismiss() }, content = { currentContent() }))
+    DisposableEffect(host, id, dismissOnBackPress) {
+        host.add(OverlayEntry(id, dismissOnBackPress = dismissOnBackPress, onDismiss = { currentDismiss() }, content = { currentContent() }))
         onDispose { host.remove(id) }
     }
 }
@@ -185,16 +189,16 @@ fun InWindowGlassDialog(
     modifier: Modifier = Modifier,
     shape: Shape = FloatingTabPillShape,
     dismissOnClickOutside: Boolean = true,
+    dismissOnBackPress: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     if (canUseInWindowGlassOverlay()) {
-        RegisterOverlay(onDismiss = onDismiss) {
+        RegisterOverlay(onDismiss = onDismiss, dismissOnBackPress = dismissOnBackPress) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.32f))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -219,9 +223,6 @@ fun InWindowGlassDialog(
                             ).modernChromeSurface(
                                 shape = shape,
                                 keepShape = true,
-                                tintBaseColor = scheme.surfaceContainerHigh,
-                                tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
-                                tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                             ),
                 ) {
                     content()
@@ -234,12 +235,12 @@ fun InWindowGlassDialog(
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnClickOutside = dismissOnClickOutside),
+        properties = DialogProperties(dismissOnBackPress = dismissOnBackPress, dismissOnClickOutside = dismissOnClickOutside),
     ) {
         Surface(
             modifier = modifier,
             shape = shape,
-            color = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerHigh,
+            color = if (translucent) scheme.surfaceContainerLow.copy(alpha = 0.90f) else scheme.surfaceContainerHigh,
             contentColor = scheme.onSurface,
         ) {
             content()
@@ -259,11 +260,12 @@ fun InWindowGlassBottomSheet(
     onDismiss: () -> Unit,
     sheetState: SheetState = rememberModalSheetState(skipPartiallyExpanded = true),
     maxHeightFraction: Float = 0.85f,
+    dismissible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     if (canUseInWindowGlassOverlay()) {
-        RegisterOverlay(onDismiss = onDismiss) {
+        RegisterOverlay(onDismiss = onDismiss, dismissOnBackPress = dismissible) {
             val density = LocalDensity.current
             val maxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * maxHeightFraction).toDp() }
             val dismissThresholdPx = with(density) { 120.dp.toPx() }
@@ -271,8 +273,13 @@ fun InWindowGlassBottomSheet(
             val dragOffsetY = remember { Animatable(0f) }
             var sheetHeightPx by remember { mutableFloatStateOf(0f) }
             val scope = rememberCoroutineScope()
+            val canDismiss by rememberUpdatedState(dismissible)
 
             fun settle(velocityY: Float) {
+                if (!canDismiss) {
+                    scope.launch { dragOffsetY.animateTo(0f, spring()) }
+                    return
+                }
                 val targetHeight = if (sheetHeightPx > 0f) sheetHeightPx else dismissThresholdPx * 3f
                 val shouldDismiss = dragOffsetY.value > minOf(dismissThresholdPx, targetHeight * 0.25f) || velocityY > dismissVelocityPx
                 scope.launch {
@@ -287,6 +294,7 @@ fun InWindowGlassBottomSheet(
 
             val draggableState =
                 rememberDraggableState { delta ->
+                    if (!canDismiss) return@rememberDraggableState
                     scope.launch { dragOffsetY.snapTo((dragOffsetY.value + delta).coerceAtLeast(0f)) }
                 }
             val nestedScroll =
@@ -296,7 +304,7 @@ fun InWindowGlassBottomSheet(
                             available: Offset,
                             source: NestedScrollSource,
                         ): Offset {
-                            if (available.y < 0f && dragOffsetY.value > 0f) {
+                            if (canDismiss && available.y < 0f && dragOffsetY.value > 0f) {
                                 val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
                                 val consumedY = next - dragOffsetY.value
                                 scope.launch { dragOffsetY.snapTo(next) }
@@ -310,7 +318,7 @@ fun InWindowGlassBottomSheet(
                             available: Offset,
                             source: NestedScrollSource,
                         ): Offset {
-                            if (available.y > 0f) {
+                            if (canDismiss && available.y > 0f) {
                                 val next = (dragOffsetY.value + available.y).coerceAtLeast(0f)
                                 scope.launch { dragOffsetY.snapTo(next) }
                                 return Offset(0f, available.y)
@@ -319,7 +327,7 @@ fun InWindowGlassBottomSheet(
                         }
 
                         override suspend fun onPreFling(available: Velocity): Velocity {
-                            if (dragOffsetY.value > 0f) {
+                            if (canDismiss && dragOffsetY.value > 0f) {
                                 settle(available.y)
                                 return available
                             }
@@ -333,13 +341,10 @@ fun InWindowGlassBottomSheet(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .drawBehind {
-                                val progress = if (sheetHeightPx > 0f) (dragOffsetY.value / sheetHeightPx).coerceIn(0f, 1f) else 0f
-                                drawRect(Color.Black.copy(alpha = 0.32f * (1f - progress)))
-                            }.clickable(
+                            .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onClick = onDismiss,
+                                onClick = { if (canDismiss) onDismiss() },
                             ),
                 )
                 Surface(
@@ -357,13 +362,11 @@ fun InWindowGlassBottomSheet(
                             .draggable(
                                 state = draggableState,
                                 orientation = Orientation.Vertical,
+                                enabled = dismissible,
                                 onDragStopped = { velocity -> settle(velocity) },
                             ).modernChromeSurface(
                                 shape = GlassSheetShape,
                                 keepShape = true,
-                                tintBaseColor = scheme.surfaceContainerHigh,
-                                tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
-                                tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                             ).clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -389,9 +392,9 @@ fun InWindowGlassBottomSheet(
 
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (dismissible) onDismiss() },
         sheetState = sheetState,
-        containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceContainerLow,
+        containerColor = if (translucent) scheme.surfaceContainerLow.copy(alpha = 0.90f) else scheme.surfaceContainerLow,
         contentColor = scheme.onSurface,
         content = content,
     )
@@ -471,9 +474,6 @@ fun InWindowAnchoredPopup(
                         ).modernChromeSurface(
                             shape = shape,
                             keepShape = true,
-                            tintBaseColor = scheme.surfaceContainerHigh,
-                            tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
-                            tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                         ),
             ) {
                 content()
@@ -495,6 +495,101 @@ fun InWindowAnchoredPopup(
             }
         } else {
             surfaceContent()
+        }
+    }
+}
+
+/**
+ * Telegram-style split floating popup inside a single [RegisterOverlay]: a glass reactions pill
+ * above a compact glass options card with a clear gap between them, aligned to the bubble side.
+ */
+@Composable
+fun InWindowSplitPopup(
+    anchorBounds: IntRect?,
+    onDismiss: () -> Unit,
+    topContent: (@Composable () -> Unit)? = null,
+    topShape: Shape = FloatingTabPillShape,
+    bottomShape: Shape = RoundedCornerShape(20.dp),
+    bottomModifier: Modifier = Modifier,
+    bottomContent: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    RegisterOverlay(onDismiss = onDismiss) {
+        val windowSize = LocalWindowInfo.current.containerSize
+        val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+        var popupSize by remember { mutableStateOf(IntSize.Zero) }
+        val alignEnd = anchorBounds != null && anchorBounds.center.x > windowSize.width / 2
+
+        val pos =
+            if (popupSize == IntSize.Zero) {
+                IntOffset.Zero
+            } else if (anchorBounds == null) {
+                val cx = ((windowSize.width - popupSize.width) / 2).coerceAtLeast(marginPx)
+                val cy = ((windowSize.height - popupSize.height) / 2).coerceAtLeast(marginPx)
+                IntOffset(cx, cy)
+            } else {
+                val rawX = if (alignEnd) anchorBounds.right - popupSize.width else anchorBounds.left
+                val fitsBelow = anchorBounds.bottom + popupSize.height + marginPx <= windowSize.height
+                val fitsAbove = anchorBounds.top - popupSize.height - marginPx >= 0
+                val rawY =
+                    when {
+                        fitsBelow -> anchorBounds.bottom + marginPx
+                        fitsAbove -> anchorBounds.top - popupSize.height - marginPx
+                        else -> (windowSize.height - popupSize.height) / 2
+                    }
+                val maxX = (windowSize.width - popupSize.width - marginPx).coerceAtLeast(marginPx)
+                val maxY = (windowSize.height - popupSize.height - marginPx).coerceAtLeast(marginPx)
+                IntOffset(rawX.coerceIn(marginPx, maxX), rawY.coerceIn(marginPx, maxY))
+            }
+        val maxHeightDp = with(LocalDensity.current) { (windowSize.height - marginPx * 4).coerceAtLeast(160).toDp() }
+        val consumeClick = remember { MutableInteractionSource() }
+
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+        ) {
+            Column(
+                horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .offset { pos }
+                        .alpha(if (popupSize == IntSize.Zero) 0f else 1f)
+                        .heightIn(max = maxHeightDp)
+                        .onSizeChanged { popupSize = it },
+            ) {
+                if (topContent != null) {
+                    Surface(
+                        shape = topShape,
+                        color = Color.Transparent,
+                        contentColor = scheme.onSurface,
+                        modifier =
+                            Modifier
+                                .clickable(interactionSource = consumeClick, indication = null, onClick = {})
+                                .modernChromeSurface(shape = topShape, keepShape = true),
+                    ) {
+                        topContent()
+                    }
+                }
+                Surface(
+                    shape = bottomShape,
+                    color = Color.Transparent,
+                    contentColor = scheme.onSurface,
+                    modifier =
+                        bottomModifier
+                            .weight(1f, fill = false)
+                            .clickable(interactionSource = consumeClick, indication = null, onClick = {})
+                            .modernChromeSurface(shape = bottomShape, keepShape = true),
+                ) {
+                    bottomContent()
+                }
+            }
         }
     }
 }

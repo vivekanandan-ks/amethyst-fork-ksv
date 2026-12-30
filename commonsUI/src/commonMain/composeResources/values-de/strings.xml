@@ -13003,4 +13003,16 @@
     <string name="modern_show_post_reactions_description">Reaktions-Emoji-Pills direkt über der Aktionsleiste jedes Beitrags anzeigen</string>
     <string name="quick_action_quote_text">Text zitieren</string>
     <string name="quote_select_text_hint">Text zum Zitieren auswählen</string>
+    <string name="modern_blur_intensity">Unschärfestärke</string>
+    <string name="modern_blur_intensity_description">Stärke der satinierten Unschärfe für durchscheinende Leisten und Pop-ups anpassen</string>
+    <string name="emoji_added_in_packs">In %1$d/%2$d hinzugefügt</string>
+    <string name="messages_tab_personal">Persönlich</string>
+    <string name="messages_tab_all_groups">Alle Gruppen</string>
+    <string name="messages_tab_requests">Anfragen</string>
+    <string name="messages_tab_personal_hint">Persönliche 1:1-Nachrichten</string>
+    <string name="messages_tab_all_groups_hint">Gruppen-DMs, Marmot, NIP-29, öffentliche, Concord-, cordn-, Geohash- und temporäre Chats</string>
+    <string name="messages_tab_requests_hint">Nicht angenommene Nachrichtenanfragen und offene Einladungen</string>
+    <string name="messages_tab_archived_hint">Archivierte Marmot-Chats</string>
+    <string name="clear_quote">Zitat entfernen</string>
+    <string name="scroll_to_bottom">Nach unten scrollen</string>
 </resources>

@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">প্রতিটি পোস্টের অ্যাকশন সারির ঠিক উপরে প্রতিক্রিয়া ইমোজি পিল দেখান</string>
     <string name="quick_action_quote_text">লেখা উদ্ধৃত করুন</string>
     <string name="quote_select_text_hint">উদ্ধৃত করতে লেখা নির্বাচন করুন</string>
+    <string name="modern_blur_intensity">ব্লার তীব্রতা</string>
+    <string name="modern_blur_intensity_description">স্বচ্ছ বার এবং পপআপের ফ্রস্টেড ব্লার শক্তি সামঞ্জস্য করুন</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d টিতে যোগ করা হয়েছে</string>
+    <string name="messages_tab_personal">ব্যক্তিগত</string>
+    <string name="messages_tab_all_groups">সকল গ্রুপ</string>
+    <string name="messages_tab_requests">অনুরোধ</string>
+    <string name="messages_tab_personal_hint">১-বনাম-১ ব্যক্তিগত বার্তা</string>
+    <string name="messages_tab_all_groups_hint">গ্রুপ DM, Marmot, NIP-29, পাবলিক, Concord, cordn, জিওহ্যাশ এবং অস্থায়ী চ্যাট</string>
+    <string name="messages_tab_requests_hint">অগৃহীত বার্তা অনুরোধ ও অমীমাংসিত আমন্ত্রণ</string>
+    <string name="messages_tab_archived_hint">আর্কাইভ করা Marmot চ্যাট</string>
+    <string name="clear_quote">উদ্ধৃতি মুছুন</string>
+    <string name="scroll_to_bottom">à¦¨à¦¿à¦à§ à¦¸à§à¦à§à¦°à§à¦² à¦à¦°à§à¦¨</string>
 </resources>

@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Tepki emoji haplarını doğrudan her gönderinin işlem satırının üzerinde göster</string>
     <string name="quick_action_quote_text">Metni alıntıla</string>
     <string name="quote_select_text_hint">Alıntılamak için metin seçin</string>
+    <string name="modern_blur_intensity">Bulanıklık yoğunluğu</string>
+    <string name="modern_blur_intensity_description">Yarı saydam çubuklar ve açılır pencereler için buzlu bulanıklık gücünü ayarla</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d pakete eklendi</string>
+    <string name="messages_tab_personal">Kişisel</string>
+    <string name="messages_tab_all_groups">Tüm Gruplar</string>
+    <string name="messages_tab_requests">İstekler</string>
+    <string name="messages_tab_personal_hint">Bire bir özel mesajlar</string>
+    <string name="messages_tab_all_groups_hint">Grup DM'leri, Marmot, NIP-29, açık, Concord, cordn, geohash ve geçici sohbetler</string>
+    <string name="messages_tab_requests_hint">Kabul edilmemiş mesaj istekleri ve bekleyen davetler</string>
+    <string name="messages_tab_archived_hint">Arşivlenmiş Marmot sohbetleri</string>
+    <string name="clear_quote">Alıntıyı temizle</string>
+    <string name="scroll_to_bottom">En alta kaydÄ±r</string>
 </resources>

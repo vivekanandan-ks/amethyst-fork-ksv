@@ -116,33 +116,30 @@ fun RoundedDropdownMenu(
 
     val windowSize = LocalWindowInfo.current.containerSize
     val anchor = anchorBounds
-    val canAnchorInWindow =
-        canUseInWindowGlassOverlay() &&
-            anchor != null &&
-            anchor.width < windowSize.width * 0.9f &&
-            anchor.height < windowSize.height * 0.9f
-
-    if (expanded && canAnchorInWindow) {
-        val offsetPx =
-            with(LocalDensity.current) {
-                IntOffset(offset.x.roundToPx(), offset.y.roundToPx())
-            }
-        InWindowAnchoredPopup(
-            anchorBounds = anchor,
-            onDismiss = onDismissRequest,
-            shape = MenuShape,
-            extraOffset = offsetPx,
-        ) {
-            Column(
-                modifier =
-                    modifier
-                        .widthIn(min = 112.dp, max = 280.dp + (MenuSidePadding + MenuSectionPadding) * 2)
-                        .width(IntrinsicSize.Max)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = MenuSidePadding, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(MenuSectionGap),
+    val canAnchorSize = anchor == null || (anchor.width < windowSize.width * 0.9f && anchor.height < windowSize.height * 0.9f)
+    if (canUseInWindowGlassOverlay() && canAnchorSize) {
+        if (expanded && anchor != null) {
+            val offsetPx =
+                with(LocalDensity.current) {
+                    IntOffset(offset.x.roundToPx(), offset.y.roundToPx())
+                }
+            InWindowAnchoredPopup(
+                anchorBounds = anchor,
+                onDismiss = onDismissRequest,
+                shape = MenuShape,
+                extraOffset = offsetPx,
             ) {
-                content()
+                Column(
+                    modifier =
+                        modifier
+                            .widthIn(min = 112.dp, max = 280.dp + (MenuSidePadding + MenuSectionPadding) * 2)
+                            .width(IntrinsicSize.Max)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = MenuSidePadding, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(MenuSectionGap),
+                ) {
+                    content()
+                }
             }
         }
         return
@@ -183,7 +180,7 @@ fun RoundedMenuSection(content: @Composable ColumnScope.() -> Unit) {
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     val color =
         if (translucent) {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.28f)
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         }

@@ -125,6 +125,7 @@ import com.vitorpamplona.amethyst.commons.ui.layouts.DisappearingScaffold
 import com.vitorpamplona.amethyst.commons.ui.loadStringRes
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.NonClickableUserPictures
+import com.vitorpamplona.amethyst.commons.ui.note.QuoteTextSelectionDialog
 import com.vitorpamplona.amethyst.commons.ui.note.UserPicture
 import com.vitorpamplona.amethyst.commons.ui.note.creators.polls.CreatePollSheet
 import com.vitorpamplona.amethyst.commons.ui.note.creators.polls.PollRules
@@ -135,7 +136,6 @@ import com.vitorpamplona.amethyst.commons.ui.pluralStringRes
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.CordnComposer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.CordnMessageRow
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.CordnQuotedMessage
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.DaySeparator
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.UnreadDivider
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.cordnGroupPositionFor
@@ -144,9 +144,13 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.cordnGroup.sa
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatFeedDayIndicator
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDayShownByFeed
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ScrollToBottomButton
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.extractQuotePreviewText
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.stripChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.observeUserNameByHex
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.ChatFileUploadDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.ChatFileUploadState
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.ReplyPreviewStrip
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import com.vitorpamplona.amethyst.commons.ui.uploads.errorResource
@@ -247,6 +251,10 @@ private fun CordnGroupChat(
 
     val draft by room.draft.collectAsStateWithLifecycle()
     var replyingTo by remember { mutableStateOf<CordnDeliveredMessage?>(null) }
+    var activeQuote by remember(room.gid) { mutableStateOf<String?>(null) }
+    var activeQuoteMarkdown by remember(room.gid) { mutableStateOf<String?>(null) }
+    var replyFocusNonce by remember(room.gid) { mutableIntStateOf(0) }
+    var replyQuoteDialogOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CordnDeliveredMessage?>(null) }
     var attaching by remember { mutableStateOf(false) }
     // The same upload state every other chat's dialog is built on — caption, media
@@ -592,26 +600,72 @@ private fun CordnGroupChat(
 
                 val replyPreview = replyingTo
                 if (replyPreview != null) {
-                    // The same quote block the bubbles use, so what you are answering looks
-                    // the same while you write it as it does once it is sent.
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.weight(1f)) {
-                            CordnQuotedMessage(
-                                parent = replyPreview,
-                                annotations = annotations,
-                                me = me,
-                                accountViewModel = accountViewModel,
-                                nav = nav,
-                                onClick = { jumpTo(replyPreview.envelope.id) },
-                            )
+                    val replySourceText =
+                        if (annotations.isDeleted(replyPreview.envelope.id)) {
+                            ""
+                        } else {
+                            annotations.contentOf(replyPreview.envelope.id).orEmpty()
                         }
-                        IconButton(onClick = { replyingTo = null }) {
-                            Icon(MaterialSymbols.Close, contentDescription = stringRes(Res.string.cancel))
-                        }
+                    val hasSourceText = replySourceText.isNotBlank()
+                    val previewQuote = activeQuote?.takeIf { it.isNotBlank() }
+
+                    if (replyQuoteDialogOpen) {
+                        QuoteTextSelectionDialog(
+                            sourceText = replySourceText,
+                            onQuote = { quotedMarkdown ->
+                                val current = room.draft.value
+                                val prev = activeQuoteMarkdown
+                                if (prev == quotedMarkdown && current.contains(quotedMarkdown)) {
+                                    replyFocusNonce++
+                                    return@QuoteTextSelectionDialog
+                                }
+                                val base = if (prev != null && prev != quotedMarkdown) stripChatQuote(current, prev) else current
+                                val sep = if (base.isEmpty() || base.endsWith("\n")) "" else "\n"
+                                room.draft.value = base + sep + quotedMarkdown
+                                activeQuoteMarkdown = quotedMarkdown
+                                activeQuote = extractQuotePreviewText(quotedMarkdown)
+                                replyFocusNonce++
+                            },
+                            onDismiss = {
+                                replyQuoteDialogOpen = false
+                                replyFocusNonce++
+                            },
+                        )
                     }
+
+                    val replyAuthorName = observeUserNameByHex(replyPreview.envelope.pubKey, accountViewModel)
+                    val deletedLabel = stringRes(Res.string.cordn_message_deleted)
+                    ReplyPreviewStrip(
+                        authorName = replyAuthorName,
+                        previewText =
+                            previewQuote
+                                ?: if (annotations.isDeleted(replyPreview.envelope.id)) deletedLabel else replySourceText,
+                        isQuote = previewQuote != null,
+                        hasSourceText = hasSourceText,
+                        onSelectQuote = if (hasSourceText) ({ replyQuoteDialogOpen = true }) else null,
+                        onClearQuote =
+                            if (previewQuote != null) {
+                                {
+                                    val md = activeQuoteMarkdown
+                                    if (md != null) {
+                                        val cleaned = stripChatQuote(room.draft.value, md)
+                                        if (cleaned != room.draft.value) room.draft.value = cleaned
+                                    }
+                                    activeQuote = null
+                                    activeQuoteMarkdown = null
+                                    replyFocusNonce++
+                                }
+                            } else {
+                                null
+                            },
+                        onLongPressJump = { jumpTo(replyPreview.envelope.id) },
+                        onCancel = {
+                            replyingTo = null
+                            activeQuote = null
+                            activeQuoteMarkdown = null
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp).padding(top = 4.dp),
+                    )
                 }
                 if (editing != null) {
                     ComposerBanner(
@@ -629,6 +683,7 @@ private fun CordnGroupChat(
                     room = room,
                     accountViewModel = accountViewModel,
                     onUserEdit = { text -> liveLeases()?.typed(room.gid, text.isNotBlank()) },
+                    focusNonce = replyFocusNonce,
                     // Picking a file no longer sends it. A cordn attachment is encrypted,
                     // uploaded and announced to the room in one irreversible action, so it
                     // gets the same confirm-first treatment as anything else that cannot be
@@ -688,6 +743,8 @@ private fun CordnGroupChat(
                         val edit = editing
                         room.draft.value = ""
                         replyingTo = null
+                        activeQuote = null
+                        activeQuoteMarkdown = null
                         editing = null
 
                         scope.launch {
@@ -815,12 +872,19 @@ private fun CordnGroupChat(
                                         onHighlightFinished = { highlighted = null },
                                         onScrollToMessage = jumpTo,
                                         onReply = {
+                                            if (replyingTo?.envelope?.id != message.envelope.id) {
+                                                activeQuote = null
+                                                activeQuoteMarkdown = null
+                                            }
                                             replyingTo = message
                                             editing = null
+                                            replyFocusNonce++
                                         },
                                         onEdit = {
                                             editing = message
                                             replyingTo = null
+                                            activeQuote = null
+                                            activeQuoteMarkdown = null
                                             room.draft.value = annotations.contentOf(message.envelope.id).orEmpty()
                                         },
                                         onDelete = {
@@ -907,6 +971,14 @@ private fun CordnGroupChat(
                             rows.getOrNull(index)?.envelope?.createdAt
                         }
                     }
+
+                    ScrollToBottomButton(
+                        listState = listState,
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(bottom = listContentPadding.calculateBottomPadding() + 8.dp),
+                    )
                 }
             }
         }

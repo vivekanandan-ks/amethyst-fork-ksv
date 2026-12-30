@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,7 @@ import com.vitorpamplona.amethyst.commons.chats.ui.CHAT_GROUP_WINDOW_SECONDS
 import com.vitorpamplona.amethyst.commons.chats.ui.ChatBubbleLayout
 import com.vitorpamplona.amethyst.commons.chats.ui.ChatDivisor
 import com.vitorpamplona.amethyst.commons.chats.ui.ChatGroupPosition
+import com.vitorpamplona.amethyst.commons.chats.ui.LocalChatActionAnchorBounds
 import com.vitorpamplona.amethyst.commons.chats.ui.chatDayKey
 import com.vitorpamplona.amethyst.commons.chats.ui.chatJumboEmojiAllowed
 import com.vitorpamplona.amethyst.commons.chats.ui.jumboEmojiCount
@@ -62,6 +65,7 @@ import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.EmptyTagList
+import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.cordnGroups.CordnGroupChatroom
 import com.vitorpamplona.amethyst.commons.model.cordnGroups.CordnStickers
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
@@ -98,10 +102,18 @@ import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.components.rememberShortNotice
 import com.vitorpamplona.amethyst.commons.ui.components.rememberTextSharer
 import com.vitorpamplona.amethyst.commons.ui.components.util.setText
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowSplitPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
+import com.vitorpamplona.amethyst.commons.ui.note.ExpandedReactionPickerDialog
+import com.vitorpamplona.amethyst.commons.ui.note.PostReactionChipPill
 import com.vitorpamplona.amethyst.commons.ui.note.QuickActionAlertDialog
+import com.vitorpamplona.amethyst.commons.ui.note.ReactionChoicePopupContent
+import com.vitorpamplona.amethyst.commons.ui.note.TELEGRAM_AVATAR_THRESHOLD
 import com.vitorpamplona.amethyst.commons.ui.note.UserPicture
 import com.vitorpamplona.amethyst.commons.ui.note.chatDayLabelWith
+import com.vitorpamplona.amethyst.commons.ui.note.stripQuotesForInnerPreview
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ActionTile
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatAuthorAvatar
@@ -112,7 +124,6 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatTime
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChipReactionGlyph
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.MoreActionsToggle
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ReactionChip
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ReactionChipView
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.SectionDivider
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.TileRow
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.authorNameColorFor
@@ -139,6 +150,8 @@ import com.vitorpamplona.cordn.spec02Envelopes.CordnMessageKinds
 import com.vitorpamplona.cordn.spec02Envelopes.CordnMessageReferences
 import com.vitorpamplona.quartz.nip01Core.core.HexKey
 import com.vitorpamplona.quartz.utils.TimeUtils
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -254,6 +267,7 @@ fun CordnMessageRow(
                     isPinned = isPinned,
                     isLive = isLive,
                     accountViewModel = accountViewModel,
+                    nav = nav,
                     onDismiss = onDismiss,
                     onReply = onReply,
                     onEdit = onEdit,
@@ -501,8 +515,22 @@ private fun CordnReactionChips(
 
     ChatChipFlowRow {
         chips.forEach { chip ->
-            ReactionChipView(
-                chip = chip,
+            val who = reactions[chip.type].orEmpty()
+            val avatarUsers =
+                remember(who) {
+                    if (who.size <= TELEGRAM_AVATAR_THRESHOLD) {
+                        who.take(TELEGRAM_AVATAR_THRESHOLD).mapNotNull { LocalCache.checkGetOrCreateUser(it) }
+                    } else {
+                        emptyList()
+                    }
+                }
+            PostReactionChipPill(
+                chipType = chip.type,
+                glyph = chip.glyph,
+                includesMe = chip.includesMe,
+                displayCount = chip.count,
+                avatarUsers = avatarUsers,
+                accountViewModel = accountViewModel,
                 // A public custom emoji goes again as its `:name:url`, which the send path turns
                 // into `:name:` plus its `emoji` tag; an encrypted one as its bare `:name:`, which
                 // joins the same chip and keeps the picture the first reaction carried.
@@ -691,8 +719,8 @@ fun CordnQuotedMessage(
         isLoggedInUser = isMine,
         isDraft = false,
         innerQuote = true,
-        // Same rule as the bubbles: your own quoted message needs no name on it.
-        drawAuthorInfo = !isMine,
+        // Always name who sent the quoted message (including yourself) so self-replies read clearly.
+        drawAuthorInfo = true,
         parentBackgroundColor = parentBackgroundColor,
         // Returning true marks the tap as handled, which is how the shared layout
         // distinguishes a quote (goes somewhere) from a bubble (a tap does nothing).
@@ -714,7 +742,7 @@ fun CordnQuotedMessage(
         drawAuthorLine = { CordnAuthorLine(parent.envelope.pubKey, accountViewModel, nav) },
     ) { _ ->
         Text(
-            text = body,
+            text = remember(body) { stripQuotesForInnerPreview(body) },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -731,11 +759,8 @@ private fun CordnQuoteActionSheet(
     onDismiss: () -> Unit,
     onGoToMessage: (() -> Unit)?,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(Modifier.padding(bottom = 24.dp)) {
+    val content: @Composable () -> Unit = {
+        Column(Modifier.padding(vertical = 8.dp)) {
             TileRow {
                 if (onGoToMessage != null) {
                     ActionTile(MaterialSymbols.ArrowUpward, stringRes(Res.string.cordn_action_go_to_message)) {
@@ -746,6 +771,22 @@ private fun CordnQuoteActionSheet(
                 CopyTextTile(body, onDismiss)
             }
         }
+    }
+    if (canUseInWindowGlassOverlay()) {
+        InWindowSplitPopup(
+            anchorBounds = LocalChatActionAnchorBounds.current,
+            onDismiss = onDismiss,
+            bottomModifier = Modifier.widthIn(min = 180.dp, max = 280.dp),
+            bottomContent = content,
+        )
+        return
+    }
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
+        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
+    ) {
+        content()
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -976,6 +1017,7 @@ private fun CordnMessageActionSheet(
     isPinned: Boolean,
     isLive: Boolean,
     accountViewModel: AccountViewModel,
+    nav: INav,
     onDismiss: () -> Unit,
     onReply: () -> Unit,
     onEdit: () -> Unit,
@@ -985,10 +1027,12 @@ private fun CordnMessageActionSheet(
     onForward: (() -> Unit)? = null,
 ) {
     var showAllActions by remember { mutableStateOf(false) }
+    var expandedReactionPicker by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
 
-    // Same gate the shared sheet uses, and the same setting, so someone who has
-    // already said "don't ask again" is not asked again here either.
+    val choices by accountViewModel.reactionChoicesFlow().collectAsStateWithLifecycle()
+    val palette = remember(choices) { (choices.ifEmpty { listOf(DEFAULT_REACTION) }).toImmutableList() }
+
     val performDelete = {
         onDelete()
         onDismiss()
@@ -1009,34 +1053,49 @@ private fun CordnMessageActionSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
-    ) {
+    if (expandedReactionPicker) {
+        ExpandedReactionPickerDialog(
+            listOfReactions = palette,
+            toRemove = persistentSetOf(),
+            accountViewModel = accountViewModel,
+            onPick = { emoji ->
+                onReact(emoji)
+                expandedReactionPicker = false
+                onDismiss()
+            },
+            onChangeAmount = {
+                expandedReactionPicker = false
+                nav.nav(Route.UpdateReactionType)
+                onDismiss()
+            },
+            onDismiss = {
+                expandedReactionPicker = false
+                onDismiss()
+            },
+        )
+        return
+    }
+
+    val optionsContent: @Composable (compact: Boolean) -> Unit = { compact ->
         Column(
-            modifier = Modifier.keyboardVerticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.keyboardVerticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = if (compact) 8.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (isLive) {
-                val choices by accountViewModel.reactionChoicesFlow().collectAsStateWithLifecycle()
-                val palette = choices.ifEmpty { listOf(DEFAULT_REACTION) }
-
-                // Never drawn as "mine": cordn has no un-react, so this row adds a
-                // reaction rather than toggling one, and highlighting a choice you
-                // already used would promise a second tap that takes it back.
-                ChatChipFlowRow {
-                    palette.forEach { emoji ->
-                        ReactionChipView(
-                            chip = ReactionChip(emoji, 1, false),
-                            onClick = {
-                                onReact(emoji)
-                                onDismiss()
-                            },
-                            onLongClick = {},
-                        )
-                    }
-                }
-
+            if (!compact && isLive) {
+                ReactionChoicePopupContent(
+                    listOfReactions = palette,
+                    toRemove = persistentSetOf(),
+                    onClick = { emoji ->
+                        onReact(emoji)
+                        onDismiss()
+                    },
+                    onChangeAmount = {
+                        nav.nav(Route.UpdateReactionType)
+                        onDismiss()
+                    },
+                    onExpand = { expandedReactionPicker = true },
+                    inGlassOverlay = true,
+                )
                 SectionDivider()
             }
 
@@ -1048,8 +1107,6 @@ private fun CordnMessageActionSheet(
                     }
                 }
 
-                // Staircase forwards a text as a new plain message in the other group, with
-                // no tag pointing back: the other group cannot read this one anyway.
                 if (onForward != null) {
                     ActionTile(MaterialSymbols.AutoMirrored.Forward, stringRes(Res.string.cordn_action_forward)) {
                         onForward()
@@ -1057,8 +1114,6 @@ private fun CordnMessageActionSheet(
                     }
                 }
 
-                // Pinning is any member's (spec/01.md §5.1), so it is offered on every
-                // message rather than only on your own.
                 ActionTile(
                     MaterialSymbols.PushPin,
                     stringRes(if (isPinned) Res.string.cordn_action_unpin else Res.string.cordn_action_pin),
@@ -1067,18 +1122,12 @@ private fun CordnMessageActionSheet(
                     onDismiss()
                 }
 
-                // Edit and delete are author-only, and the manager refuses them for
-                // anyone else. Hiding them here is the same rule, stated where it stops
-                // being a surprise.
                 if (isMine && isLive) {
                     ActionTile(MaterialSymbols.Edit, stringRes(Res.string.cordn_action_edit)) {
                         onEdit()
                         onDismiss()
                     }
                     ActionTile(MaterialSymbols.Delete, stringRes(Res.string.cordn_action_delete), isDestructive = true) {
-                        // A withdrawal cannot be taken back and the coordinator keeps
-                        // the ciphertext either way, so it is worth one question —
-                        // unless the account has already opted out of being asked.
                         if (accountViewModel.account.settings.hideDeleteRequestDialog) {
                             performDelete()
                         } else {
@@ -1088,9 +1137,6 @@ private fun CordnMessageActionSheet(
                 }
             }
 
-            // Stage two, exactly as the shared sheet splits it: the actions native to
-            // this chat sit up front, and the generic what-you-can-do-with-any-message
-            // inventory lives behind the toggle so the sheet opens compact.
             SectionDivider()
             MoreActionsToggle(expanded = showAllActions, onToggle = { showAllActions = !showAllActions })
 
@@ -1102,6 +1148,45 @@ private fun CordnMessageActionSheet(
                 }
             }
         }
+    }
+
+    if (canUseInWindowGlassOverlay()) {
+        InWindowSplitPopup(
+            anchorBounds = LocalChatActionAnchorBounds.current,
+            onDismiss = onDismiss,
+            topContent =
+                if (isLive) {
+                    {
+                        // Never drawn as "mine": cordn has no un-react.
+                        ReactionChoicePopupContent(
+                            listOfReactions = palette,
+                            toRemove = persistentSetOf(),
+                            onClick = { emoji ->
+                                onReact(emoji)
+                                onDismiss()
+                            },
+                            onChangeAmount = {
+                                nav.nav(Route.UpdateReactionType)
+                                onDismiss()
+                            },
+                            onExpand = { expandedReactionPicker = true },
+                            inGlassOverlay = true,
+                        )
+                    }
+                } else {
+                    null
+                },
+            bottomModifier = Modifier.widthIn(min = 220.dp, max = 300.dp),
+            bottomContent = { optionsContent(true) },
+        )
+        return
+    }
+
+    InWindowGlassBottomSheet(
+        onDismiss = onDismiss,
+        sheetState = rememberModalSheetState(skipPartiallyExpanded = true),
+    ) {
+        optionsContent(false)
     }
 }
 

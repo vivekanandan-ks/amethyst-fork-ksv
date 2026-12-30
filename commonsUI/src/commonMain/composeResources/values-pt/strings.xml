@@ -12974,4 +12974,16 @@
     <string name="modern_show_post_reactions_description">Exibir pílulas de emoji de reação diretamente acima da linha de ações de cada publicação</string>
     <string name="quick_action_quote_text">Citar texto</string>
     <string name="quote_select_text_hint">Selecione o texto para citar</string>
+    <string name="modern_blur_intensity">Intensidade do desfoque</string>
+    <string name="modern_blur_intensity_description">Ajustar a força do desfoque fosco para barras e pop-ups translúcidos</string>
+    <string name="emoji_added_in_packs">Adicionado em %1$d/%2$d</string>
+    <string name="messages_tab_personal">Pessoal</string>
+    <string name="messages_tab_all_groups">Todos os grupos</string>
+    <string name="messages_tab_requests">Solicitações</string>
+    <string name="messages_tab_personal_hint">Mensagens diretas 1 para 1</string>
+    <string name="messages_tab_all_groups_hint">DMs em grupo, Marmot, NIP-29, públicos, Concord, cordn, geohash e chats efêmeros</string>
+    <string name="messages_tab_requests_hint">Solicitações não aceitas e convites pendentes</string>
+    <string name="messages_tab_archived_hint">Conversas Marmot arquivadas</string>
+    <string name="clear_quote">Limpar citação</string>
+    <string name="scroll_to_bottom">Rolar para o final</string>
 </resources>

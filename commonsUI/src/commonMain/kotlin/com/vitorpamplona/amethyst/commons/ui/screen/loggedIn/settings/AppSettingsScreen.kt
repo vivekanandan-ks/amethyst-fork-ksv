@@ -40,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,7 +81,9 @@ import com.vitorpamplona.amethyst.commons.model.DEFAULT_THREAD_YOU_BADGE_ENABLED
 import com.vitorpamplona.amethyst.commons.model.FeatureSetType
 import com.vitorpamplona.amethyst.commons.model.FontFamilyType
 import com.vitorpamplona.amethyst.commons.model.FontSizeType
+import com.vitorpamplona.amethyst.commons.model.MAX_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MAX_THREAD_LINE_GAP_DP
+import com.vitorpamplona.amethyst.commons.model.MIN_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.MIN_THREAD_LINE_GAP_DP
 import com.vitorpamplona.amethyst.commons.model.NavigationLayoutType
 import com.vitorpamplona.amethyst.commons.model.NoteLayoutType
@@ -118,6 +121,8 @@ import com.vitorpamplona.amethyst.commons.resources.language_description
 import com.vitorpamplona.amethyst.commons.resources.language_system_default
 import com.vitorpamplona.amethyst.commons.resources.modern_animated_tabs
 import com.vitorpamplona.amethyst.commons.resources.modern_animated_tabs_description
+import com.vitorpamplona.amethyst.commons.resources.modern_blur_intensity
+import com.vitorpamplona.amethyst.commons.resources.modern_blur_intensity_description
 import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars
 import com.vitorpamplona.amethyst.commons.resources.modern_floating_bars_description
 import com.vitorpamplona.amethyst.commons.resources.modern_floating_toasts
@@ -206,6 +211,7 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -334,6 +340,7 @@ private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
     val masterEnabled by sharedPrefs.modernUiEnabled.collectAsState()
     val floatingBars by sharedPrefs.modernFloatingBars.collectAsState()
     val translucentBlur by sharedPrefs.modernTranslucentBlur.collectAsState()
+    val blurRadiusDp by sharedPrefs.modernBlurRadiusDp.collectAsState()
     val floatingToasts by sharedPrefs.modernFloatingToasts.collectAsState()
     val animatedTabs by sharedPrefs.modernAnimatedTabs.collectAsState()
     val showPostReactions by sharedPrefs.modernShowPostReactions.collectAsState()
@@ -374,6 +381,12 @@ private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
             onCheckedChange = { sharedPrefs.modernTranslucentBlur.tryEmit(it) },
         )
         SettingsDivider()
+        ModernBlurIntensityTile(
+            blurRadiusDp = blurRadiusDp,
+            enabled = masterEnabled && translucentBlur,
+            onBlurChange = { sharedPrefs.modernBlurRadiusDp.tryEmit(it) },
+        )
+        SettingsDivider()
         SettingsSwitchTile(
             icon = MaterialSymbols.Notifications,
             title = Res.string.modern_floating_toasts,
@@ -400,6 +413,40 @@ private fun ModernSettingsSection(sharedPrefs: UiSettingsFlow) {
             enabled = masterEnabled,
             onCheckedChange = { sharedPrefs.modernShowPostReactions.tryEmit(it) },
         )
+    }
+}
+
+@Composable
+private fun ModernBlurIntensityTile(
+    blurRadiusDp: Float,
+    enabled: Boolean,
+    onBlurChange: (Float) -> Unit,
+) {
+    SettingsBlockTile(
+        icon = MaterialSymbols.Tune,
+        title = stringRes(Res.string.modern_blur_intensity),
+        description = stringRes(Res.string.modern_blur_intensity_description),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Deprecated: the SliderState overload holds the value differently: not a drop-in.
+            @Suppress("DEPRECATION")
+            Slider(
+                value = blurRadiusDp.coerceIn(MIN_MODERN_BLUR_RADIUS_DP, MAX_MODERN_BLUR_RADIUS_DP),
+                onValueChange = { onBlurChange(it.roundToInt().toFloat()) },
+                valueRange = MIN_MODERN_BLUR_RADIUS_DP..MAX_MODERN_BLUR_RADIUS_DP,
+                enabled = enabled,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${blurRadiusDp.roundToInt()} dp",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+            )
+        }
     }
 }
 

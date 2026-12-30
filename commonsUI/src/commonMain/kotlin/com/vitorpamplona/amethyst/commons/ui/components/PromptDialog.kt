@@ -57,14 +57,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.hide_password
 import com.vitorpamplona.amethyst.commons.resources.show_password
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.CardSurfaces
 
@@ -125,15 +125,18 @@ fun PromptDialog(
     dismissible: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Dialog(
-        onDismissRequest = { if (dismissible) onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible, usePlatformDefaultWidth = false),
+    val useGlass = canUseInWindowGlassOverlay()
+    InWindowGlassDialog(
+        onDismiss = { if (dismissible) onDismiss() },
+        shape = RoundedCornerShape(28.dp),
+        dismissOnClickOutside = dismissible,
+        dismissOnBackPress = dismissible,
+        modifier = Modifier.widthIn(max = 400.dp),
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = CardSurfaces.color,
-            border = CardSurfaces.border,
-            modifier = Modifier.padding(16.dp).widthIn(max = 400.dp),
+            color = if (useGlass) MaterialTheme.colorScheme.surface.copy(alpha = 0f) else CardSurfaces.color,
+            border = if (useGlass) null else CardSurfaces.border,
         ) {
             Column(
                 modifier = Modifier.keyboardVerticalScroll(rememberScrollState()).padding(24.dp),

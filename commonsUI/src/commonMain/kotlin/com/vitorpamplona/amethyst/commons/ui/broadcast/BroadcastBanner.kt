@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -107,6 +106,7 @@ import com.vitorpamplona.amethyst.commons.service.pow.PoWRateEstimate
 import com.vitorpamplona.amethyst.commons.service.pow.formatHashRate
 import com.vitorpamplona.amethyst.commons.service.pow.powKindLabelRes
 import com.vitorpamplona.amethyst.commons.ui.components.IconButton
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.pluralStringRes
 import com.vitorpamplona.amethyst.commons.ui.pow.deviceRate
@@ -460,24 +460,39 @@ private fun PoWCancelDialog(
     onDiscard: () -> Unit,
     onKeepMining: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onKeepMining,
-        title = { Text(stringRes(Res.string.pow_cancel_dialog_title)) },
-        text = { Text(stringRes(Res.string.pow_cancel_dialog_message)) },
-        confirmButton = {
-            TextButton(onClick = onSendWithoutPow) {
-                Text(stringRes(Res.string.pow_cancel_dialog_send_without_pow))
+    InWindowGlassDialog(
+        onDismiss = onKeepMining,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringRes(Res.string.pow_cancel_dialog_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(
+                text = stringRes(Res.string.pow_cancel_dialog_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                TextButton(onClick = onDiscard) {
+                    Text(
+                        text = stringRes(Res.string.pow_cancel_dialog_discard),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                TextButton(onClick = onSendWithoutPow) {
+                    Text(stringRes(Res.string.pow_cancel_dialog_send_without_pow))
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDiscard) {
-                Text(
-                    text = stringRes(Res.string.pow_cancel_dialog_discard),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

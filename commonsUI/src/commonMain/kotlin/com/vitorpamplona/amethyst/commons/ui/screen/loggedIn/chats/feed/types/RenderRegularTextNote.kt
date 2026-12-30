@@ -39,6 +39,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.SensitivityWarning
 import com.vitorpamplona.amethyst.commons.ui.components.TranslatableRichTextViewer
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LoadDecryptedContentOrNull
+import com.vitorpamplona.amethyst.commons.ui.note.stripQuotesForInnerPreview
 import com.vitorpamplona.amethyst.commons.ui.note.types.RenderAudioFromIMeta
 import com.vitorpamplona.amethyst.commons.ui.note.types.getAudioMetaWithWaveform
 import com.vitorpamplona.amethyst.commons.ui.note.types.slashCommands.WithSlashCommandChips
@@ -92,7 +93,8 @@ fun RenderRegularTextNote(
                     // whose URL appears in the text, so append any imeta URL missing from the (decrypted)
                     // content — encrypted-blob key/nonce are already registered by URL, so the shared
                     // pipeline fetches and decrypts them transparently.
-                    val displayContent = remember(note.event, eventContent) { appendMissingImetaUrls(eventContent, note.event) }
+                    val previewContent = remember(eventContent, innerQuote) { if (innerQuote) stripQuotesForInnerPreview(eventContent) else eventContent }
+                    val displayContent = remember(note.event, previewContent) { appendMissingImetaUrls(previewContent, note.event) }
 
                     WithSlashCommandChips(note, displayContent, accountViewModel, nav) { text ->
                         TranslatableRichTextViewer(

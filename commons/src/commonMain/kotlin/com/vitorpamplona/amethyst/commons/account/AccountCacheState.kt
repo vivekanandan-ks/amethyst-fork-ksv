@@ -47,6 +47,7 @@ import com.vitorpamplona.amethyst.commons.model.preferences.BuzzWorkspaceStore
 import com.vitorpamplona.amethyst.commons.model.preferences.ConcordDirectInviteDeclineStore
 import com.vitorpamplona.amethyst.commons.model.preferences.ConcordInboxStateStore
 import com.vitorpamplona.amethyst.commons.model.preferences.DrssListenRateStore
+import com.vitorpamplona.amethyst.commons.model.preferences.LocalChatPinStore
 import com.vitorpamplona.amethyst.commons.model.preferences.NowPlayingSettingsStore
 import com.vitorpamplona.amethyst.commons.relayClient.assemblers.CashuMintDirectoryFilterAssembler
 import com.vitorpamplona.amethyst.commons.relayClient.auth.ClientKeyAuth
@@ -647,6 +648,8 @@ fun startLocalAccountStores(
     ConcordDirectInviteDeclineStore(store, account.scope, account.pubKey, account.concord.directInviteInbox)
     // Hidden/muted/blocked Concord communities stay hidden, muted and blocked across restarts.
     ConcordInboxStateStore(store, account.scope, account.pubKey, account.concordInboxStates)
+    // Per-folder local pins for Messages tabs (Personal, All Groups, Requests).
+    LocalChatPinStore(store, account.scope, account.pubKey, account.localChatPins)
     // Whether this account shares what it listens to as its music status, and from which apps.
     NowPlayingSettingsStore(store, account.scope, account.pubKey, account.nowPlayingSettings)
     // The playback speed picked for each drss feed, local as drss.io keeps it.

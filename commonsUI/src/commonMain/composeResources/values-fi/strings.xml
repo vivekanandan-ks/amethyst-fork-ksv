@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Näytä reaktioemoji-napit suoraan jokaisen julkaisun toimintorivin yläpuolella</string>
     <string name="quick_action_quote_text">Lainaa tekstiä</string>
     <string name="quote_select_text_hint">Valitse lainattava teksti</string>
+    <string name="modern_blur_intensity">Sumennuksen voimakkuus</string>
+    <string name="modern_blur_intensity_description">Säädä läpikuultavien palkkien ja ponnahdusikkunoiden huurresumennuksen voimakkuutta</string>
+    <string name="emoji_added_in_packs">Lisätty %1$d/%2$d</string>
+    <string name="messages_tab_personal">Henkilökohtaiset</string>
+    <string name="messages_tab_all_groups">Kaikki ryhmät</string>
+    <string name="messages_tab_requests">Pyynnöt</string>
+    <string name="messages_tab_personal_hint">Kahdenkeskiset yksityisviestit</string>
+    <string name="messages_tab_all_groups_hint">Ryhmäviestit, Marmot, NIP-29, julkiset, Concord, cordn, geohash ja katoavat keskustelut</string>
+    <string name="messages_tab_requests_hint">Hyväksymättömät viestipyynnöt ja odottavat kutsut</string>
+    <string name="messages_tab_archived_hint">Arkistoidut Marmot-keskustelut</string>
+    <string name="clear_quote">Poista lainaus</string>
+    <string name="scroll_to_bottom">VieritÃ¤ alas</string>
 </resources>

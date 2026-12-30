@@ -13106,4 +13106,16 @@
     <string name="modern_show_post_reactions_description">Show reaction emoji pills directly above each post action row</string>
     <string name="quick_action_quote_text">Quote text</string>
     <string name="quote_select_text_hint">Select text to quote</string>
+    <string name="modern_blur_intensity">Blur intensity</string>
+    <string name="modern_blur_intensity_description">Adjust frosted blur strength for translucent bars and popups</string>
+    <string name="emoji_added_in_packs">Added in %1$d/%2$d</string>
+    <string name="messages_tab_personal">Personal</string>
+    <string name="messages_tab_all_groups">All Groups</string>
+    <string name="messages_tab_requests">Requests</string>
+    <string name="messages_tab_personal_hint">1-on-1 direct messages</string>
+    <string name="messages_tab_all_groups_hint">Group DMs, Marmot, NIP-29, public, Concord, cordn, geohash, and ephemeral chats</string>
+    <string name="messages_tab_requests_hint">Unaccepted message requests and pending invites</string>
+    <string name="messages_tab_archived_hint">Archived Marmot chats</string>
+    <string name="clear_quote">Clear quote</string>
+    <string name="scroll_to_bottom">Scroll to bottom</string>
 </resources>

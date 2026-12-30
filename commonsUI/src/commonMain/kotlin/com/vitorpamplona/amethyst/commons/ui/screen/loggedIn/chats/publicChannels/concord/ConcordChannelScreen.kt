@@ -113,12 +113,13 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.emojiSuggestions.WatchAndLoadMyEmojiList
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.note.dateAndTimeOfDay
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatCollapseResolver
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDisplayNameResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatTitleResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.concordTimerText
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.ChatFileUploader
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.SuccessfulUploads
@@ -316,130 +317,138 @@ fun ConcordChannelScreen(
         // insets cover the system bars but not the IME. consumeWindowInsets(padding) before
         // imePadding() unions the two so the nav-bar inset already in `padding` is dropped while
         // the keyboard is up (WindowInsets.ime already spans that band) instead of stacking on top.
-        Column(
-            Modifier
-                .fillMaxHeight()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePaddingSafe(),
-        ) {
-            Column(Modifier.fillMaxHeight().weight(1f, true)) {
-                val onQuotePrefill =
-                    remember(newMessageModel) {
-                        { note: Note, md: String ->
-                            newMessageModel.reply(note)
-                            appendChatQuote(newMessageModel.message, md)
-                        }
-                    }
-                CompositionLocalProvider(
-                    LocalChatDisplayNameResolver provides nameResolver,
-                    LocalChatCollapseResolver provides collapseResolver,
-                    LocalChatTitleResolver provides titleResolver,
-                    LocalChatQuotePrefill provides onQuotePrefill,
-                ) {
-                    RefreshingChatroomFeedView(
-                        feedContentState = feedViewModel.feedState,
-                        accountViewModel = accountViewModel,
-                        nav = nav,
-                        routeForLastRead = concordChannelLastReadRoute(communityId, channelId),
-                        onWantsToReply = { newMessageModel.reply(it) },
-                        onWantsToEditDraft = {},
-                        // A running Timeout takes edits away with composition (CORD-04 §8).
-                        onWantsToEditChatMessage = if (myTimeout == null) ({ newMessageModel.editConcordMessage(it) }) else null,
-                        jumpToNoteId = jumpToNoteId,
-                        onJumpHandled = { jumpToNoteId.value = null },
-                        // A status card at the oldest end: shows what it's reaching for while it pages and
-                        // crossfades to "All caught up" when every relay runs dry.
-                        olderBoundary = {
-                            DmHistoryLoadingCard(
-                                "Concord",
-                                "Concord",
-                                loadingHistory,
-                                historyStatus.exhausted,
-                                historyStatus.relayCount,
-                                historyStatus.stalledCount,
-                                historyStatus.reachedBack,
-                                historyStatus.relayProgress,
-                                ::formatHistoryReachDate,
-                            )
-                        },
-                        // Each relay's window-limit marker at its reached cursor (pure UI). Hidden when exhausted.
-                        markersInGap =
-                            if (limits.isEmpty()) {
-                                null
-                            } else {
-                                { newer, older -> RelayReachMarkers(limits, newer, older) {} }
-                            },
-                        // Pulls each relay's next page while its marker is on screen, off viewport visibility.
-                        sentinels =
-                            if (limits.isEmpty()) {
-                                null
-                            } else {
-                                { items, listState ->
-                                    RelayReachSentinels(limits, listState) { index -> items.getOrNull(index)?.event?.createdAt }
-                                }
-                            },
-                    )
+        val replyBridge = remember(newMessageModel) { ChatComposerReplyBridge() }
+        val onQuotePrefill =
+            remember(newMessageModel, replyBridge) {
+                { note: Note, md: String ->
+                    newMessageModel.reply(note)
+                    replyBridge.applyQuote(newMessageModel.message, note, md)
                 }
             }
-
-            ConcordTypingIndicator(communityId, channelId, accountViewModel)
-
-            // canPost()/keyHeld are plain fields the revision tick rewrites; observing the channel's
-            // metadata flow (invalidated on every such change) is what makes a key cut, a ban or a
-            // dissolution landing while this screen is open swap the composer for its notice.
-            val channelInfo by channel
-                .flow()
-                .metadata.stateFlow
-                .collectAsStateWithLifecycle()
-            val canPost = remember(channelInfo) { channel.canPost() }
-            if (view == ConcordChannelView.VOICE) {
-                // A voice Channel opens its call with the chat beside it (CORD-03 §2). CORD-07 calls
-                // need an AV server and a call layer Amethyst does not have yet, so say so above the
-                // chat's composer rather than take the chat away too.
-                ConcordReadOnlyNotice(Res.string.concord_voice_channel_unsupported)
-            }
-            if (canPost && myTimeout != null) {
-                // CORD-04 §8: a timed-out member keeps reading but may not post until it ends.
-                Text(
-                    text = stringRes(Res.string.concord_timeout_self_notice, dateAndTimeOfDay(myTimeout.untilSecs)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.placeholderText,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            } else if (canPost) {
-                ConcordTimerIndicator(communityId, accountViewModel)
-                Spacer(modifier = DoubleVertSpacer)
-                ConcordMessageComposer(
-                    newMessageModel = newMessageModel,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                    onMessageSent = { feedViewModel.feedState.sendToTop() },
-                )
-            } else if (channel.dissolved) {
-                // CORD-02 §9: an owner-signed tombstone seals the community read-only — the composer is
-                // gone (canPost() is false) and this replaces it so the seal is explained, not silent.
-                ConcordDissolvedNotice()
-            } else if (channel.membership == ConcordMembership.BANNED) {
-                // CORD-04 §4: every reader drops a banned author's messages, so the composer is gone;
-                // say why instead of leaving the bottom of the screen silently empty.
-                ConcordReadOnlyNotice(Res.string.concord_banned_notice)
-            } else if (channel.writersOnly) {
-                // CORD-03 §1: a restricted Channel takes posts at its writer address, which Amethyst
-                // can't write as yet; anything posted at the read address would be held from everyone.
-                ConcordReadOnlyNotice(Res.string.concord_restricted_channel_notice)
-            } else if (!channel.keyHeld) {
-                // CORD-03 §1: a Private Channel is keyed independently; without its key there is no
-                // plane only its members can read, so nothing may be posted (never to the root plane).
-                // A rotation that left us out (CORD-06 §2): say we were removed, not that we never had access.
-                val wasCut =
-                    remember(channelInfo) {
-                        account.concordSessions
-                            .sessionFor(communityId)
-                            ?.entry
-                            ?.let { ConcordChannelKeyring.cutsOf(it).containsKey(channelId.lowercase()) } == true
+        CompositionLocalProvider(
+            LocalChatComposerReplyBridge provides replyBridge,
+            LocalChatQuotePrefill provides onQuotePrefill,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePaddingSafe(),
+            ) {
+                Column(Modifier.fillMaxHeight().weight(1f, true)) {
+                    CompositionLocalProvider(
+                        LocalChatDisplayNameResolver provides nameResolver,
+                        LocalChatCollapseResolver provides collapseResolver,
+                        LocalChatTitleResolver provides titleResolver,
+                    ) {
+                        RefreshingChatroomFeedView(
+                            feedContentState = feedViewModel.feedState,
+                            accountViewModel = accountViewModel,
+                            nav = nav,
+                            routeForLastRead = concordChannelLastReadRoute(communityId, channelId),
+                            onWantsToReply = { note ->
+                                newMessageModel.reply(note)
+                                replyBridge.requestFocus()
+                            },
+                            onWantsToEditDraft = {},
+                            // A running Timeout takes edits away with composition (CORD-04 §8).
+                            onWantsToEditChatMessage = if (myTimeout == null) ({ newMessageModel.editConcordMessage(it) }) else null,
+                            jumpToNoteId = jumpToNoteId,
+                            onJumpHandled = { jumpToNoteId.value = null },
+                            // A status card at the oldest end: shows what it's reaching for while it pages and
+                            // crossfades to "All caught up" when every relay runs dry.
+                            olderBoundary = {
+                                DmHistoryLoadingCard(
+                                    "Concord",
+                                    "Concord",
+                                    loadingHistory,
+                                    historyStatus.exhausted,
+                                    historyStatus.relayCount,
+                                    historyStatus.stalledCount,
+                                    historyStatus.reachedBack,
+                                    historyStatus.relayProgress,
+                                    ::formatHistoryReachDate,
+                                )
+                            },
+                            // Each relay's window-limit marker at its reached cursor (pure UI). Hidden when exhausted.
+                            markersInGap =
+                                if (limits.isEmpty()) {
+                                    null
+                                } else {
+                                    { newer, older -> RelayReachMarkers(limits, newer, older) {} }
+                                },
+                            // Pulls each relay's next page while its marker is on screen, off viewport visibility.
+                            sentinels =
+                                if (limits.isEmpty()) {
+                                    null
+                                } else {
+                                    { items, listState ->
+                                        RelayReachSentinels(limits, listState) { index -> items.getOrNull(index)?.event?.createdAt }
+                                    }
+                                },
+                        )
                     }
-                ConcordReadOnlyNotice(if (wasCut) Res.string.concord_private_channel_cut else Res.string.concord_private_channel_no_key)
+                }
+
+                ConcordTypingIndicator(communityId, channelId, accountViewModel)
+
+                // canPost()/keyHeld are plain fields the revision tick rewrites; observing the channel's
+                // metadata flow (invalidated on every such change) is what makes a key cut, a ban or a
+                // dissolution landing while this screen is open swap the composer for its notice.
+                val channelInfo by channel
+                    .flow()
+                    .metadata.stateFlow
+                    .collectAsStateWithLifecycle()
+                val canPost = remember(channelInfo) { channel.canPost() }
+                if (view == ConcordChannelView.VOICE) {
+                    // A voice Channel opens its call with the chat beside it (CORD-03 §2). CORD-07 calls
+                    // need an AV server and a call layer Amethyst does not have yet, so say so above the
+                    // chat's composer rather than take the chat away too.
+                    ConcordReadOnlyNotice(Res.string.concord_voice_channel_unsupported)
+                }
+                if (canPost && myTimeout != null) {
+                    // CORD-04 §8: a timed-out member keeps reading but may not post until it ends.
+                    Text(
+                        text = stringRes(Res.string.concord_timeout_self_notice, dateAndTimeOfDay(myTimeout.untilSecs)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.placeholderText,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                } else if (canPost) {
+                    ConcordTimerIndicator(communityId, accountViewModel)
+                    Spacer(modifier = DoubleVertSpacer)
+                    ConcordMessageComposer(
+                        newMessageModel = newMessageModel,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                        onMessageSent = { feedViewModel.feedState.sendToTop() },
+                    )
+                } else if (channel.dissolved) {
+                    // CORD-02 §9: an owner-signed tombstone seals the community read-only — the composer is
+                    // gone (canPost() is false) and this replaces it so the seal is explained, not silent.
+                    ConcordDissolvedNotice()
+                } else if (channel.membership == ConcordMembership.BANNED) {
+                    // CORD-04 §4: every reader drops a banned author's messages, so the composer is gone;
+                    // say why instead of leaving the bottom of the screen silently empty.
+                    ConcordReadOnlyNotice(Res.string.concord_banned_notice)
+                } else if (channel.writersOnly) {
+                    // CORD-03 §1: a restricted Channel takes posts at its writer address, which Amethyst
+                    // can't write as yet; anything posted at the read address would be held from everyone.
+                    ConcordReadOnlyNotice(Res.string.concord_restricted_channel_notice)
+                } else if (!channel.keyHeld) {
+                    // CORD-03 §1: a Private Channel is keyed independently; without its key there is no
+                    // plane only its members can read, so nothing may be posted (never to the root plane).
+                    // A rotation that left us out (CORD-06 §2): say we were removed, not that we never had access.
+                    val wasCut =
+                        remember(channelInfo) {
+                            account.concordSessions
+                                .sessionFor(communityId)
+                                ?.entry
+                                ?.let { ConcordChannelKeyring.cutsOf(it).containsKey(channelId.lowercase()) } == true
+                        }
+                    ConcordReadOnlyNotice(if (wasCut) Res.string.concord_private_channel_cut else Res.string.concord_private_channel_no_key)
+                }
             }
         }
     }
@@ -670,9 +679,19 @@ private fun ConcordMessageComposer(
     }
 
     // Choosing Edit (or Reply) puts the caret in the composer, so the user can type at once.
+    val replyBridge = LocalChatComposerReplyBridge.current
+    val focusNonce = replyBridge?.focusNonce ?: 0
     val composerFocus = remember { FocusRequester() }
     val editing = newMessageModel.editingMessage.value
     val replying = newMessageModel.replyTo.value
+    DisposableEffect(replyBridge, newMessageModel.message) {
+        replyBridge?.messageField = newMessageModel.message
+        onDispose {
+            if (replyBridge?.messageField === newMessageModel.message) {
+                replyBridge.messageField = null
+            }
+        }
+    }
 
     // A forum Channel (CORD-03 §3): a new post carries a title above its body.
     if (newMessageModel.isForum && editing == null && replying == null) {
@@ -687,8 +706,16 @@ private fun ConcordMessageComposer(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
-    LaunchedEffect(editing, replying) {
-        if (editing != null || replying != null) composerFocus.requestFocus()
+    LaunchedEffect(editing?.idHex, replying?.idHex) {
+        if (editing != null || replying != null) {
+            composerFocus.requestFocus()
+        } else if (replyBridge != null) {
+            replyBridge.clearQuote()
+            replyBridge.replyNoteId = null
+        }
+    }
+    LaunchedEffect(focusNonce) {
+        if (focusNonce > 0) composerFocus.requestFocus()
     }
 
     val notSent = stringRes(Res.string.nest_chat_send_failed_title)

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.concord.concordCommunityHasUnreadFlow
 import com.vitorpamplona.amethyst.commons.chats.publicChannels.relayGroup.relayGroupServerHasUnreadFlow
+import com.vitorpamplona.amethyst.commons.chats.rooms.MessagesFolder
 import com.vitorpamplona.amethyst.commons.chats.rooms.rowHasUnread
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
@@ -140,6 +141,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
 import com.vitorpamplona.amethyst.commons.ui.layouts.ChatHeaderLayout
+import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChatRowFolderMeta
 import com.vitorpamplona.amethyst.commons.ui.layouts.chatRowTitleWeight
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.BlankNote
@@ -458,6 +460,7 @@ private fun ChannelRoomCompose(
         onDismissRequest = { menuOpen = false },
     ) {
         RoundedMenuSection {
+            FolderPinMenuItem(accountViewModel) { menuOpen = false }
             DropdownMenuItem(
                 text = {
                     Text(
@@ -498,6 +501,7 @@ private fun ChannelRoomCompose(
     val description = noteEvent?.content?.take(200)
 
     val lastReadTime by accountViewModel.account.loadLastReadFlow("Channel/${channel.roomId.toKey()}").collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
 
     ChannelName(
         channelIdHex = channel.roomId.toKey(),
@@ -514,7 +518,9 @@ private fun ChannelRoomCompose(
                 .value,
         fallbackSymbol = MaterialSymbols.Timer,
         onClick = { nav.nav(routeFor(channel)) },
+        onLongClick = { menuOpen = true },
     )
+    FolderPinOnlyMenu(menuOpen, { menuOpen = false }, accountViewModel)
 }
 
 @Composable
@@ -534,6 +540,7 @@ private fun GeohashRoomCompose(
     val lastContent = if (noteEvent != null) "$nick: $description" else ""
 
     val lastReadTime by accountViewModel.account.loadLastReadFlow("Geohash/${geohashChannel.geohash}").collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
 
     ChannelName(
         channelIdHex = "Geohash/${geohashChannel.geohash}",
@@ -550,7 +557,9 @@ private fun GeohashRoomCompose(
                 .value,
         fallbackSymbol = MaterialSymbols.LocationOn,
         onClick = { nav.nav(Route.GeohashChat(geohashChannel.geohash)) },
+        onLongClick = { menuOpen = true },
     )
+    FolderPinOnlyMenu(menuOpen, { menuOpen = false }, accountViewModel)
 }
 
 @Composable
@@ -733,6 +742,7 @@ internal fun CordnGroupRoomCompose(
     val members by chatroom.members.collectAsStateWithLifecycle()
     val icon by chatroom.icon.collectAsStateWithLifecycle()
     val imageUrl by chatroom.imageUrl.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
 
     val groupName = cordnGroupTitle(name, chatroom.gid, members, accountViewModel)
 
@@ -813,7 +823,9 @@ internal fun CordnGroupRoomCompose(
         // with this. Annotations and this account's own echoes do not count.
         hasNewMessages = unread > 0,
         onClick = { nav.nav(Route.CordnGroupChat(chatroom.coordinatorPubKey, chatroom.gid)) },
+        onLongClick = { menuOpen = true },
     )
+    FolderPinOnlyMenu(menuOpen, { menuOpen = false }, accountViewModel)
 }
 
 @Composable
@@ -955,6 +967,7 @@ fun RelayGroupRow(
 
         RoundedDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             RoundedMenuSection {
+                FolderPinMenuItem(accountViewModel) { menuOpen = false }
                 menuContent(channel) { menuOpen = false }
             }
         }
@@ -1125,6 +1138,7 @@ private fun ConcordRoomCompose(
 
         RoundedDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             RoundedMenuSection {
+                FolderPinMenuItem(accountViewModel) { menuOpen = false }
                 ConcordInboxActionsMenuItems(
                     accountViewModel = accountViewModel,
                     communityId = communityId,
@@ -1165,6 +1179,7 @@ private fun RelayGroupServerRoomCompose(
     val hasNewMessages by remember(relay) {
         relayGroupServerHasUnreadFlow(accountViewModel.account, relay)
     }.collectAsStateWithLifecycle(false)
+    var menuOpen by remember { mutableStateOf(false) }
 
     ChannelName(
         channelIdHex = relay.url,
@@ -1181,7 +1196,9 @@ private fun RelayGroupServerRoomCompose(
                 .value,
         fallbackSymbol = MaterialSymbols.Dns,
         onClick = { nav.nav(Route.RelayGroupServer(relay.url)) },
+        onLongClick = { menuOpen = true },
     )
+    FolderPinOnlyMenu(menuOpen, { menuOpen = false }, accountViewModel)
 }
 
 /**
@@ -1299,6 +1316,7 @@ private fun ConcordServerRoomCompose(
 
         RoundedDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             RoundedMenuSection {
+                FolderPinMenuItem(accountViewModel) { menuOpen = false }
                 ConcordInboxActionsMenuItems(
                     accountViewModel = accountViewModel,
                     communityId = row.communityId,
@@ -1448,6 +1466,9 @@ private fun UserRoomCompose(
             newestEvent != null &&
             chatMessageMarksRoomAsRead(newestEvent, room, accountViewModel.account.signer.pubKey)
 
+    val rowMeta = LocalChatRowFolderMeta.current
+    val inRequests = rowMeta?.folder == MessagesFolder.REQUESTS
+    val isPinned = if (inRequests) rowMeta.isPinned else room in pinnedRooms.value
     val lastReadTime by accountViewModel.account.loadLastReadFlow(privateChatLastReadRoute(room)).collectAsStateWithLifecycle()
     val hasNewMessages = !countsAsRead && (lastMessage.createdAt() ?: Long.MIN_VALUE) > lastReadTime
 
@@ -1472,7 +1493,7 @@ private fun UserRoomCompose(
             } else {
                 RoomNameDisplay(room, Modifier.weight(1f), accountViewModel, preloadedUser = null, fontWeight = titleWeight)
             }
-            if (room in pinnedRooms.value) {
+            if (isPinned) {
                 Icon(
                     symbol = MaterialSymbols.PushPin,
                     contentDescription = stringRes(Res.string.pinned_to_top),
@@ -1501,14 +1522,49 @@ private fun UserRoomCompose(
         RoundedMenuSection {
             DropdownMenuItem(
                 text = {
-                    Text(stringRes(if (room in pinnedRooms.value) Res.string.unpin_conversation else Res.string.pin_conversation))
+                    Text(stringRes(if (isPinned) Res.string.unpin_conversation else Res.string.pin_conversation))
                 },
                 onClick = {
-                    accountViewModel.toggleChatroomPin(room)
+                    if (inRequests) {
+                        accountViewModel.account.localChatPins.toggle(MessagesFolder.REQUESTS, rowMeta.pinKey)
+                    } else {
+                        accountViewModel.toggleChatroomPin(room)
+                    }
                     popupExpanded = false
                 },
                 modifier = RoundedMenuItemModifier,
             )
+        }
+    }
+}
+
+@Composable
+private fun FolderPinMenuItem(
+    accountViewModel: AccountViewModel,
+    onDismiss: () -> Unit,
+) {
+    val meta = LocalChatRowFolderMeta.current ?: return
+    if (meta.folder == MessagesFolder.ARCHIVED) return
+    DropdownMenuItem(
+        text = { Text(stringRes(if (meta.isPinned) Res.string.unpin_conversation else Res.string.pin_conversation)) },
+        onClick = {
+            accountViewModel.account.localChatPins.toggle(meta.folder, meta.pinKey)
+            onDismiss()
+        },
+        modifier = RoundedMenuItemModifier,
+    )
+}
+
+@Composable
+private fun FolderPinOnlyMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    accountViewModel: AccountViewModel,
+) {
+    if (LocalChatRowFolderMeta.current == null) return
+    RoundedDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        RoundedMenuSection {
+            FolderPinMenuItem(accountViewModel, onDismiss)
         }
     }
 }

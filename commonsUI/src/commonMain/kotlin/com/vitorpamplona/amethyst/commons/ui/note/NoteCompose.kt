@@ -524,9 +524,13 @@ import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.Re
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.types.RenderConcordTimerNotice
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.nip28PublicChat.RenderPublicChatChannelHeader
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.podcasts.PodcastTrailerListItem
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphController
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphTarget
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.ThreadRoleBadges
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.ThreadUnreadDot
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.highlightMorphSurface
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightMorphController
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.workouts.ExerciseTemplateDisplay
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.workouts.WorkoutDisplay
 import com.vitorpamplona.amethyst.commons.ui.state.produceCachedStateAsync
@@ -1531,14 +1535,25 @@ fun InnerNoteWithReactions(
     // A full-width repost heads itself with both authors' rows, so the note it boosts skips its own.
     val repostedNote = if (fullWidth && !isNotRepost) headedRepostedNote(baseNote, accountViewModel) else null
 
+    val threadMeta = if (notBoostedNorQuote) LocalThreadItemMeta.current else null
+    val morphController =
+        if (notBoostedNorQuote) {
+            rememberHighlightMorphController(baseNote.idHex, threadMeta?.highlightQuery.orEmpty())
+        } else {
+            null
+        }
+
     CompositionLocalProvider(
         LocalExpandedTextGutter provides providedGutter,
-        LocalThreadItemMeta provides if (notBoostedNorQuote) LocalThreadItemMeta.current else null,
+        LocalThreadItemMeta provides threadMeta,
+        LocalHighlightMorphTarget provides if (notBoostedNorQuote) LocalHighlightMorphTarget.current else null,
+        LocalHighlightMorphController provides morphController,
     ) {
         NoteComposeLayout(
             modifier =
                 clickModifier
                     .drawBehind { drawRect(backgroundColor.value) }
+                    .highlightMorphSurface(morphController, startCorner = 6.dp)
                     .fillMaxWidth(),
             addPadding = !isBoostedNote,
             showAuthorColumn = notBoostedNorQuote,

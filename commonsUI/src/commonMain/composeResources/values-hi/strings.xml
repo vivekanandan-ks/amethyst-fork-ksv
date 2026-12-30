@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">प्रत्येक पोस्ट की क्रिया पंक्ति के ठीक ऊपर प्रतिक्रिया इमोजी पिल दिखाएँ</string>
     <string name="quick_action_quote_text">टेक्स्ट उद्धृत करें</string>
     <string name="quote_select_text_hint">उद्धृत करने के लिए टेक्स्ट चुनें</string>
+    <string name="modern_blur_intensity">ब्लर तीव्रता</string>
+    <string name="modern_blur_intensity_description">पारदर्शी बार और पॉपअप के लिए फ्रॉस्टेड ब्लर की तीव्रता समायोजित करें</string>
+    <string name="emoji_added_in_packs">%1$d/%2$d में जोड़ा गया</string>
+    <string name="messages_tab_personal">व्यक्तिगत</string>
+    <string name="messages_tab_all_groups">सभी समूह</string>
+    <string name="messages_tab_requests">अनुरोध</string>
+    <string name="messages_tab_personal_hint">1-ऑन-1 सीधी बातचीत</string>
+    <string name="messages_tab_all_groups_hint">ग्रुप DM, Marmot, NIP-29, पब्लिक, Concord, cordn, जियोहैश और अस्थायी चैट</string>
+    <string name="messages_tab_requests_hint">अस्वीकृत संदेश अनुरोध और लंबित आमंत्रण</string>
+    <string name="messages_tab_archived_hint">आर्काइव की गई Marmot चैट</string>
+    <string name="clear_quote">उद्धरण हटाएँ</string>
+    <string name="scroll_to_bottom">à¤¨à¥à¤à¥ à¤¸à¥à¤à¥à¤°à¥à¤² à¤à¤°à¥à¤</string>
 </resources>

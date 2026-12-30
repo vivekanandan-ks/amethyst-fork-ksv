@@ -66,10 +66,14 @@ import com.vitorpamplona.amethyst.commons.ui.note.elements.DisplayUncitedHashtag
 import com.vitorpamplona.amethyst.commons.ui.note.nip22Comments.DisplayCommentScope
 import com.vitorpamplona.amethyst.commons.ui.note.types.slashCommands.WithSlashCommandChips
 import com.vitorpamplona.amethyst.commons.ui.richtext.LocalRichTextPlatform
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphController
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.THREAD_SEARCH_HIGHLIGHT_ALPHA
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.buildHighlightedText
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.datasources.PreloadThreadForReply
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.findHighlightRanges
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightTextBinding
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.trackHighlightText
 import com.vitorpamplona.amethyst.commons.ui.theme.HalfVertSpacer
 import com.vitorpamplona.amethyst.commons.ui.theme.StdVertSpacer
 import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
@@ -261,16 +265,32 @@ fun RenderTextEvent(
                 )
             } else {
                 val matchTokens = !(meta?.highlightExact ?: false)
-                val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
-                Text(
-                    text =
-                        remember(eventContent, highlightQuery, highlightColor, matchTokens) {
-                            buildHighlightedText(eventContent, highlightQuery, highlightColor, matchTokens = matchTokens)
-                        },
-                    color = MaterialTheme.colorScheme.placeholderText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val controller = LocalHighlightMorphController.current
+                if (controller != null) {
+                    val ranges = remember(eventContent, highlightQuery, matchTokens) { findHighlightRanges(eventContent, highlightQuery, matchTokens = matchTokens) }
+                    val binding = rememberHighlightTextBinding(controller, eventContent, ranges)
+                    if (binding != null) {
+                        Text(
+                            text = eventContent,
+                            color = MaterialTheme.colorScheme.placeholderText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.trackHighlightText(binding, ranges.isNotEmpty()),
+                            onTextLayout = binding.onTextLayout,
+                        )
+                    }
+                } else {
+                    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
+                    Text(
+                        text =
+                            remember(eventContent, highlightQuery, highlightColor, matchTokens) {
+                                buildHighlightedText(eventContent, highlightQuery, highlightColor, matchTokens = matchTokens)
+                            },
+                        color = MaterialTheme.colorScheme.placeholderText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         } else {
             val callbackUri = remember(note) { note.toNostrUri() }

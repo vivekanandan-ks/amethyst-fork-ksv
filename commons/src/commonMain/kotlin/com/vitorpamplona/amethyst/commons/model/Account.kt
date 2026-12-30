@@ -29,6 +29,7 @@ import com.vitorpamplona.amethyst.commons.badges.actions.BadgeTemplates
 import com.vitorpamplona.amethyst.commons.chats.privateDM.send.Nip17DmSender
 import com.vitorpamplona.amethyst.commons.chats.privateDM.send.Nip17SendPort
 import com.vitorpamplona.amethyst.commons.chats.privateDM.send.privateDeletionRecipients
+import com.vitorpamplona.amethyst.commons.chats.rooms.LocalChatPinState
 import com.vitorpamplona.amethyst.commons.communities.actions.CommunityTemplates
 import com.vitorpamplona.amethyst.commons.connectedApps.nip46.InMemoryNip46ClientStore
 import com.vitorpamplona.amethyst.commons.connectedApps.nip46.Nip46ClientStore
@@ -1406,6 +1407,9 @@ class Account(
     // three are personal inbox choices with no Nostr event behind them. Restored/persisted per
     // account by ConcordInboxStateStore.
     val concordInboxStates = ConcordInboxStates()
+
+    // Per-folder local pins so pinning inside Requests never moves a chat into Known.
+    val localChatPins = LocalChatPinState()
 
     /** Marmot/MLS group orchestration (create/members/admins/messages/key packages). */
     val marmot = AccountMarmotActions(this)

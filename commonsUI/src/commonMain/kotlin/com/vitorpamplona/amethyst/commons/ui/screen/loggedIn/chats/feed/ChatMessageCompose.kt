@@ -285,10 +285,13 @@ fun NormalChatNote(
     val isOneOnOne = LocalChatIsOneOnOne.current
 
     val drawAuthorInfo by
-        remember(note, isLoggedInUser, showSelfAuthorName, isOneOnOne) {
+        remember(note, innerQuote, isLoggedInUser, showSelfAuthorName, isOneOnOne) {
             derivedStateOf {
                 val noteEvent = note.event
                 when {
+                    // Reply quotes always name who said it (including yourself), so self-replies read clearly.
+                    innerQuote -> true
+
                     // Own messages: normally no name; in a multi-identity chat, show it (unless a DM,
                     // which never draws the user's own author info).
                     isLoggedInUser -> showSelfAuthorName && noteEvent !is EncryptedDmEvent
@@ -365,7 +368,7 @@ fun NormalChatNote(
         isLoggedInUser = isLoggedInUser,
         isDraft = note.event is DraftWrapEvent,
         innerQuote = innerQuote,
-        drawAuthorInfo = drawAuthorInfo && groupPosition.isFirstOfGroup,
+        drawAuthorInfo = innerQuote || (drawAuthorInfo && groupPosition.isFirstOfGroup),
         groupPosition = groupPosition,
         transparentBubble = isJumboEmoji,
         parentBackgroundColor = parentBackgroundColor,
@@ -634,11 +637,10 @@ fun RenderReplyRow(
     val suppressId = LocalSuppressReplyToNoteId.current
     if (!innerQuote &&
         replyTo != null &&
-        replyTo.idHex != previousNoteId &&
         replyTo.idHex != suppressId &&
         !isCitedInContent(note, replyTo)
     ) {
-        RenderReply(note, bgColor, accountViewModel, nav, onWantsToReply, onWantsToEditDraft, onScrollToNote, previousNoteId)
+        RenderReply(note, bgColor, accountViewModel, nav, onWantsToReply, onWantsToEditDraft, onScrollToNote)
     }
 }
 
@@ -667,7 +669,6 @@ private fun RenderReply(
     onWantsToReply: (Note) -> Unit,
     onWantsToEditDraft: (Note) -> Unit,
     onScrollToNote: ((Note) -> Unit)? = null,
-    previousNoteId: HexKey? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         @Suppress("ProduceStateDoesNotAssignValue")
@@ -678,10 +679,10 @@ private fun RenderReply(
                 }
             }
 
-        // Unwrapping can map a gift-wrap id to its rumor, so the suppression checks
-        // (feed neighbour + thread-pinned root) have to be re-run on the resolved note.
+        // Unwrapping can map a gift-wrap id to its rumor, so the pinned-root suppression
+        // check has to be re-run on the resolved note.
         val suppressId = LocalSuppressReplyToNoteId.current
-        replyTo.value?.takeIf { it.idHex != previousNoteId && it.idHex != suppressId }?.let { replyNote ->
+        replyTo.value?.takeIf { it.idHex != suppressId }?.let { replyNote ->
             // For a DM, a reply target that hasn't arrived isn't lost — it's older than the loaded
             // window (and for gift wraps can't be fetched by id). Swap the generic blank for one that
             // walks history backward until it surfaces. Pick the pager by the PARENT's protocol; leave

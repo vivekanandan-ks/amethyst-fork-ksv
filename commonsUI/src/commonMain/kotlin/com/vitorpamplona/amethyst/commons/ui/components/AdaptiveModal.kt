@@ -29,19 +29,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassBottomSheet
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import kotlinx.coroutines.launch
 
 /**
@@ -69,23 +67,14 @@ fun AdaptiveModal(
     content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     if (LocalScreenLayout.current.isLargeScreen) {
-        Dialog(
-            onDismissRequest = { if (dismissible) onDismissRequest() },
-            properties =
-                DialogProperties(
-                    dismissOnBackPress = dismissible,
-                    dismissOnClickOutside = dismissible,
-                    usePlatformDefaultWidth = false,
-                ),
+        InWindowGlassDialog(
+            onDismiss = { if (dismissible) onDismissRequest() },
+            shape = RoundedCornerShape(28.dp),
+            dismissOnClickOutside = dismissible,
+            dismissOnBackPress = dismissible,
+            modifier = Modifier.widthIn(min = 360.dp, max = 520.dp).heightIn(max = 720.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 6.dp,
-                modifier = Modifier.padding(24.dp).widthIn(min = 360.dp, max = 520.dp).heightIn(max = 720.dp),
-            ) {
-                Column(Modifier.animateContentSize().padding(top = 24.dp, bottom = 8.dp)) { content(onDismissRequest) }
-            }
+            Column(Modifier.animateContentSize().padding(top = 24.dp, bottom = 8.dp)) { content(onDismissRequest) }
         }
         return
     }
@@ -94,13 +83,20 @@ fun AdaptiveModal(
     val canDismiss by rememberUpdatedState(dismissible)
     val sheetState = rememberModalSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden || canDismiss })
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(
-        onDismissRequest = { if (canDismiss) onDismissRequest() },
+    val useGlassSheet = canUseInWindowGlassOverlay()
+    InWindowGlassBottomSheet(
+        onDismiss = { if (canDismiss) onDismissRequest() },
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dismissible = canDismiss,
     ) {
-        Column(Modifier.navigationBarsPadding()) {
-            content { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } }
+        Column(if (useGlassSheet) Modifier else Modifier.navigationBarsPadding()) {
+            content {
+                if (useGlassSheet) {
+                    onDismissRequest()
+                } else {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
+                }
+            }
         }
     }
 }

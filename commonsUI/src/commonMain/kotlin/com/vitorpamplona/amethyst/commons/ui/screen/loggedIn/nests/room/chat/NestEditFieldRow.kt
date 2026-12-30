@@ -44,6 +44,8 @@ import com.vitorpamplona.amethyst.commons.ui.actions.rememberUrlUserTagOutputTra
 import com.vitorpamplona.amethyst.commons.ui.actions.uploads.SelectFromGallery
 import com.vitorpamplona.amethyst.commons.ui.components.EditFieldLeadingIcons
 import com.vitorpamplona.amethyst.commons.ui.components.ThinPaddingTextField
+import com.vitorpamplona.amethyst.commons.ui.components.rememberEnterSendsMessage
+import com.vitorpamplona.amethyst.commons.ui.components.sendOnEnter
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.DisplayReplyingToNote
@@ -125,6 +127,7 @@ fun NestEditFieldRow(
             )
         }
 
+        val enterSends = rememberEnterSendsMessage()
         ThinPaddingTextField(
             state = nestScreenModel.message,
             onTextChanged = { nestScreenModel.onMessageChanged() },
@@ -135,7 +138,15 @@ fun NestEditFieldRow(
                     capitalization = KeyboardCapitalization.Sentences,
                 ),
             shape = EditFieldBorder,
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .sendOnEnter(
+                        enabled = enterSends,
+                        isActive = { nestScreenModel.message.text.isNotBlank() && !nestScreenModel.isUploadingImage },
+                        onSend = { nestScreenModel.sendPost(onSendNewMessage) },
+                        isComposing = { nestScreenModel.message.composition != null },
+                    ),
             placeholder = {
                 Text(
                     text = stringRes(Res.string.chat_composer_hint),

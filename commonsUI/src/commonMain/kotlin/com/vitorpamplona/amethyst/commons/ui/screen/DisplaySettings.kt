@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_ANIMATED_TABS
+import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_BLUR_RADIUS_DP
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_BARS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_FLOATING_TOASTS
 import com.vitorpamplona.amethyst.commons.model.DEFAULT_MODERN_SHOW_POST_REACTIONS
@@ -123,6 +124,8 @@ data class DisplaySettings(
     val modernAnimatedTabs: Boolean = DEFAULT_MODERN_ANIMATED_TABS,
     /** Show reaction emoji pills directly above each post's action row. */
     val modernShowPostReactions: Boolean = DEFAULT_MODERN_SHOW_POST_REACTIONS,
+    /** Frosted blur radius in dp shared by floating bars, tab strip, drawer, and glass overlays. */
+    val modernBlurRadiusDp: Float = DEFAULT_MODERN_BLUR_RADIUS_DP,
 ) {
     /** Robohash fallbacks are skipped in performance mode (a plain face icon instead). */
     val loadRobohash: Boolean get() = !performanceMode
@@ -208,6 +211,7 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
     val modernFloatingToasts by settings.uiSettingsFlow.modernFloatingToasts.collectAsStateWithLifecycle()
     val modernAnimatedTabs by settings.uiSettingsFlow.modernAnimatedTabs.collectAsStateWithLifecycle()
     val modernShowPostReactions by settings.uiSettingsFlow.modernShowPostReactions.collectAsStateWithLifecycle()
+    val modernBlurRadiusDp by settings.uiSettingsFlow.modernBlurRadiusDp.collectAsStateWithLifecycle()
 
     return remember(
         showProfilePictures,
@@ -237,6 +241,7 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
         modernFloatingToasts,
         modernAnimatedTabs,
         modernShowPostReactions,
+        modernBlurRadiusDp,
     ) {
         DisplaySettings(
             showProfilePictures = showProfilePictures,
@@ -267,6 +272,7 @@ fun collectDisplaySettings(settings: UiSettingsState): DisplaySettings {
             modernFloatingToasts = modernUiEnabled && modernFloatingToasts,
             modernAnimatedTabs = modernUiEnabled && modernAnimatedTabs,
             modernShowPostReactions = modernUiEnabled && modernShowPostReactions,
+            modernBlurRadiusDp = modernBlurRadiusDp,
         )
     }
 }

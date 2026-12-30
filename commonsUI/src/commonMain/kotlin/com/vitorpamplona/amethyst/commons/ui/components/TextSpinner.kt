@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -56,12 +55,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.open_dropdown_menu
 import com.vitorpamplona.amethyst.commons.resources.option_of
 import com.vitorpamplona.amethyst.commons.resources.text_spinner_dropdown_not_selected
 import com.vitorpamplona.amethyst.commons.resources.text_spinner_dropdown_selected
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Font14SP
 import kotlinx.collections.immutable.ImmutableList
@@ -208,41 +207,39 @@ fun <T> SpinnerSelectionDialog(
     onDismiss: () -> Unit,
     onRenderItem: @Composable (T) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            LazyColumn {
-                title?.let {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = title,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+    InWindowGlassDialog(
+        onDismiss = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        LazyColumn {
+            title?.let {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = title,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
-                itemsIndexed(options) { index, item ->
-                    val optionsOfLabel = stringRes(Res.string.option_of, index + 1, options.size)
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(index) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = optionsOfLabel
-                                },
-                    ) {
-                        Column { onRenderItem(item) }
-                    }
+            }
+            itemsIndexed(options) { index, item ->
+                val optionsOfLabel = stringRes(Res.string.option_of, index + 1, options.size)
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(index) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = optionsOfLabel
+                            },
+                ) {
+                    Column { onRenderItem(item) }
                 }
             }
         }

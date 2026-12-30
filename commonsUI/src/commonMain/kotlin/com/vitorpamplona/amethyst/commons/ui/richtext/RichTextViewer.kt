@@ -91,10 +91,13 @@ import com.vitorpamplona.amethyst.commons.ui.components.LocalMediaBleed
 import com.vitorpamplona.amethyst.commons.ui.components.ProvideMediaBleed
 import com.vitorpamplona.amethyst.commons.ui.components.ProvideZoomSourceGroup
 import com.vitorpamplona.amethyst.commons.ui.note.WebxdcPostCard
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphController
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.THREAD_SEARCH_HIGHLIGHT_ALPHA
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.buildHighlightedText
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.findHighlightRanges
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightTextBinding
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.trackHighlightText
 
 /**
  * How tall a blank line between paragraphs renders, as a fraction of a text line. 1 everywhere by
@@ -211,19 +214,7 @@ private fun RenderWord(
 
     when (word) {
         is RegularTextSegment -> {
-            val meta = LocalThreadItemMeta.current
-            val query = meta?.highlightQuery.orEmpty()
-            if (query.isEmpty()) {
-                Text(word.segmentText)
-            } else {
-                val matchTokens = !(meta?.highlightExact ?: false)
-                val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
-                val highlighted =
-                    remember(word.segmentText, query, highlightColor, matchTokens) {
-                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = matchTokens)
-                    }
-                Text(highlighted)
-            }
+            HighlightableWordText(word.segmentText)
         }
 
         is EmojiSegment -> {
@@ -310,21 +301,39 @@ private fun RenderWord(
 
         // Unknown/other segments fall back to their raw text.
         else -> {
-            val meta = LocalThreadItemMeta.current
-            val query = meta?.highlightQuery.orEmpty()
-            if (query.isEmpty()) {
-                Text(word.segmentText)
-            } else {
-                val matchTokens = !(meta?.highlightExact ?: false)
-                val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
-                val highlighted =
-                    remember(word.segmentText, query, highlightColor, matchTokens) {
-                        buildHighlightedText(word.segmentText, query, highlightColor, matchTokens = matchTokens)
-                    }
-                Text(highlighted)
-            }
+            HighlightableWordText(word.segmentText)
         }
     }
+}
+
+@Composable
+private fun HighlightableWordText(text: String) {
+    val meta = LocalThreadItemMeta.current
+    val query = meta?.highlightQuery.orEmpty()
+    if (query.isEmpty()) {
+        Text(text)
+        return
+    }
+    val matchTokens = !(meta?.highlightExact ?: false)
+    val controller = LocalHighlightMorphController.current
+    if (controller != null) {
+        val ranges = remember(text, query, matchTokens) { findHighlightRanges(text, query, matchTokens = matchTokens) }
+        val binding = rememberHighlightTextBinding(controller, text, ranges)
+        if (binding != null) {
+            Text(
+                text = text,
+                modifier = Modifier.trackHighlightText(binding, ranges.isNotEmpty()),
+                onTextLayout = binding.onTextLayout,
+            )
+            return
+        }
+    }
+    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
+    val highlighted =
+        remember(text, query, highlightColor, matchTokens) {
+            buildHighlightedText(text, query, highlightColor, matchTokens = matchTokens)
+        }
+    Text(highlighted)
 }
 
 /** A `NIP-44` mention in the theme's primary color; glued punctuation keeps the text color. */
@@ -365,16 +374,21 @@ private fun HashTagText(
     val meta = LocalThreadItemMeta.current
     val highlightQuery = meta?.highlightQuery.orEmpty()
     val matchTokens = !(meta?.highlightExact ?: false)
+    val controller = LocalHighlightMorphController.current
     val highlightColor = primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
     val hashtagIcon = remember(segment.hashtag) { checkForHashtagWithIcon(segment.hashtag) }
+    val tagText = remember(segment.hashtag) { "#${segment.hashtag}" }
+    val ranges =
+        remember(tagText, highlightQuery, matchTokens) {
+            if (highlightQuery.isEmpty()) emptyList() else findHighlightRanges(tagText, highlightQuery, matchTokens = matchTokens)
+        }
+    val binding = if (highlightQuery.isNotEmpty()) rememberHighlightTextBinding(controller, tagText, ranges) else null
 
     val annotated =
-        remember(segment.segmentText, primary, background, highlightQuery, highlightColor, matchTokens) {
-            val tagText = "#${segment.hashtag}"
-            val ranges = if (highlightQuery.isEmpty()) emptyList() else findHighlightRanges(tagText, highlightQuery, matchTokens = matchTokens)
+        remember(tagText, segment.extras, primary, background, ranges, highlightColor, hashtagIcon, controller != null) {
             buildAnnotatedString {
                 withStyle(SpanStyle(color = primary)) { append(tagText) }
-                if (ranges.isNotEmpty()) {
+                if (controller == null && ranges.isNotEmpty()) {
                     val hlStyle = SpanStyle(background = highlightColor)
                     ranges.forEach { range -> addStyle(hlStyle, start = range.first, end = range.last + 1) }
                 }
@@ -387,7 +401,8 @@ private fun HashTagText(
 
     Text(
         text = annotated,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(onClick = onClick).trackHighlightText(binding, ranges.isNotEmpty()),
+        onTextLayout = binding?.onTextLayout ?: {},
         inlineContent =
             if (hashtagIcon != null) {
                 mapOf(

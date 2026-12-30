@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">Montri reagajn emoĝiojn rekte super la agovico de ĉiu afiŝo</string>
     <string name="quick_action_quote_text">Citi tekston</string>
     <string name="quote_select_text_hint">Elektu tekston por citi</string>
+    <string name="modern_blur_intensity">Intensumo de malfokuso</string>
+    <string name="modern_blur_intensity_description">Ĝustigi la fortecon de frostigita malfokuso por travideblaj stangoj kaj ŝprucfenestroj</string>
+    <string name="emoji_added_in_packs">Aldonita en %1$d/%2$d</string>
+    <string name="messages_tab_personal">Personaj</string>
+    <string name="messages_tab_all_groups">Ĉiuj grupoj</string>
+    <string name="messages_tab_requests">Petoj</string>
+    <string name="messages_tab_personal_hint">Rektaj mesaĝoj 1-al-1</string>
+    <string name="messages_tab_all_groups_hint">Grupaj DM, Marmot, NIP-29, publikaj, Concord, cordn, geohash kaj efemeraj babiloj</string>
+    <string name="messages_tab_requests_hint">Neakceptitaj mesaĝpetoj kaj atendantaj invitoj</string>
+    <string name="messages_tab_archived_hint">Arĥivitaj babiloj de Marmot</string>
+    <string name="clear_quote">Forigi citaĵon</string>
+    <string name="scroll_to_bottom">Rulumi malsupren</string>
 </resources>

@@ -36,8 +36,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +58,7 @@ import com.vitorpamplona.amethyst.commons.emojicoder.EmojiCoder
 import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.Note
+import com.vitorpamplona.amethyst.commons.model.PendingActions
 import com.vitorpamplona.amethyst.commons.model.concord.ConcordChannel
 import com.vitorpamplona.amethyst.commons.model.marmotGroups.marmotGroupIdFor
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
@@ -70,6 +73,9 @@ import com.vitorpamplona.amethyst.commons.ui.components.AnimatedBorderTextCorner
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LikedIcon
 import com.vitorpamplona.amethyst.commons.ui.note.ObserveZapAmountText
+import com.vitorpamplona.amethyst.commons.ui.note.PostReactionChipPill
+import com.vitorpamplona.amethyst.commons.ui.note.ReactionReactorsDialog
+import com.vitorpamplona.amethyst.commons.ui.note.TELEGRAM_AVATAR_THRESHOLD
 import com.vitorpamplona.amethyst.commons.ui.note.ZappedIcon
 import com.vitorpamplona.amethyst.commons.ui.pluralStringRes
 import com.vitorpamplona.amethyst.commons.ui.richtext.InLineIconRenderer
@@ -87,6 +93,7 @@ import com.vitorpamplona.quartz.nip30CustomEmoji.CustomEmoji
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 
 @Immutable
 data class ReactionChip(
@@ -98,6 +105,7 @@ data class ReactionChip(
      * and for a cordn custom emoji, whose [type] is its `:name:` and whose glyph adds the picture's URL.
      */
     val glyph: String = type,
+    val reactors: List<Note> = emptyList(),
 )
 
 private val ChipGlyphFontSize = 13.sp
@@ -188,13 +196,38 @@ fun ChatReactionChips(
                                 reactors.any { it.author == me }
                             }
                         val type = entries.first().first
-                        ReactionChip(type, reactors.size, mine, marmotEmoji?.glyphFor(entries.map { it.first }) ?: type)
+                        ReactionChip(type, reactors.size, mine, marmotEmoji?.glyphFor(entries.map { it.first }) ?: type, reactors)
                     }.sortedByDescending { it.count }
                     .toImmutableList()
             }
         }
 
     var showDetails by remember { mutableStateOf(false) }
+    var inspectedChip by remember(baseNote.idHex) { mutableStateOf<ReactionChip?>(null) }
+
+    val pendingToggles = remember(baseNote.idHex) { mutableStateMapOf<String, Boolean>() }
+    val pendingSnapshot = pendingToggles.toMap()
+    LaunchedEffect(chips, pendingSnapshot) {
+        pendingSnapshot.forEach { (type, desired) ->
+            val observed = chips.firstOrNull { it.type == type }?.includesMe ?: false
+            if (observed == desired) pendingToggles.remove(type)
+        }
+        if (pendingToggles.isNotEmpty()) {
+            delay(PendingActions.AGREEMENT_TIMEOUT_MS)
+            pendingToggles.clear()
+        }
+    }
+
+    inspectedChip?.let { target ->
+        val liveReactors = chips.firstOrNull { it.type == target.type }?.reactors ?: target.reactors
+        ReactionReactorsDialog(
+            reactionType = target.glyph,
+            reactors = liveReactors,
+            accountViewModel = accountViewModel,
+            nav = nav,
+            onDismiss = { inspectedChip = null },
+        )
+    }
 
     if (showDetails) {
         ChatEngagementDetailSheet(
@@ -223,12 +256,18 @@ fun ChatReactionChips(
     ObserveZapAmountText(baseNote, accountViewModel) { zapAmount ->
         RenderChatReactionChips(
             chips = chips,
+            pendingToggles = pendingSnapshot,
             zapAmount = zapAmount,
             minichatCount = minichatCount,
             // Once the receipt's amount arrives the real sats chip takes over, so the
             // pending chip only shows while the amount is still blank.
             isZapping = isZapping && zapAmount.isBlank(),
-            onToggleReaction = { onReact?.invoke(baseNote, it) ?: accountViewModel.reactToOrDelete(baseNote, it) },
+            accountViewModel = accountViewModel,
+            onToggleReaction = { type, desired ->
+                pendingToggles[type] = desired
+                onReact?.invoke(baseNote, type) ?: accountViewModel.reactToOrDelete(baseNote, type)
+            },
+            onInspectReaction = { inspectedChip = it },
             onOpenDetails = { showDetails = true },
             onOpenMinichat = { nav.nav(Route.ChatMinichat(baseNote.idHex)) },
         )
@@ -253,9 +292,6 @@ fun chatChipRing(): BorderStroke = BorderStroke(2.dp, MaterialTheme.colorScheme.
 @Composable
 fun ChatChipFlowRow(content: @Composable () -> Unit) {
     FlowRow(
-        // Inset from the bubble's edge so overlapping chips ride the border without
-        // poking past the bubble's rounded corners.
-        modifier = Modifier.padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -266,14 +302,18 @@ fun ChatChipFlowRow(content: @Composable () -> Unit) {
 @Composable
 private fun RenderChatReactionChips(
     chips: ImmutableList<ReactionChip>,
+    pendingToggles: Map<String, Boolean>,
     zapAmount: String,
     minichatCount: Int,
     isZapping: Boolean,
-    onToggleReaction: (String) -> Unit,
+    accountViewModel: AccountViewModel,
+    onToggleReaction: (type: String, desired: Boolean) -> Unit,
+    onInspectReaction: (ReactionChip) -> Unit,
     onOpenDetails: () -> Unit,
     onOpenMinichat: () -> Unit,
 ) {
     if (chips.isEmpty() && zapAmount.isBlank() && minichatCount <= 0 && !isZapping) return
+    val me = accountViewModel.userProfile()
 
     ChatChipFlowRow {
         if (zapAmount.isNotBlank()) {
@@ -283,10 +323,38 @@ private fun RenderChatReactionChips(
         }
 
         chips.forEach { chip ->
-            ReactionChipView(
-                chip = chip,
-                onClick = { onToggleReaction(chip.type) },
-                onLongClick = onOpenDetails,
+            val effectiveIncludesMe = pendingToggles[chip.type] ?: chip.includesMe
+            val delta =
+                when {
+                    effectiveIncludesMe && !chip.includesMe -> 1
+                    !effectiveIncludesMe && chip.includesMe -> -1
+                    else -> 0
+                }
+            val displayCount = chip.reactors.size + delta
+            if (displayCount <= 0) return@forEach
+
+            val avatarUsers =
+                remember(chip.reactors, delta, me) {
+                    if (displayCount <= TELEGRAM_AVATAR_THRESHOLD) {
+                        val base = chip.reactors.mapNotNull { it.author }
+                        when {
+                            delta > 0 -> (listOf(me) + base.filter { it != me }).take(TELEGRAM_AVATAR_THRESHOLD)
+                            delta < 0 -> base.filter { it != me }.take(TELEGRAM_AVATAR_THRESHOLD)
+                            else -> base.take(TELEGRAM_AVATAR_THRESHOLD)
+                        }
+                    } else {
+                        emptyList()
+                    }
+                }
+            PostReactionChipPill(
+                chipType = chip.type,
+                glyph = chip.glyph,
+                includesMe = effectiveIncludesMe,
+                displayCount = displayCount,
+                avatarUsers = avatarUsers,
+                accountViewModel = accountViewModel,
+                onClick = { onToggleReaction(chip.type, !effectiveIncludesMe) },
+                onLongClick = { onInspectReaction(chip) },
             )
         }
 

@@ -688,17 +688,17 @@ fun RenderThreadFeed(
             }
         }
 
-    var activeQuoteHighlight by remember(noteId) { mutableStateOf<Pair<HexKey, String>?>(null) }
-    LaunchedEffect(activeQuoteHighlight) {
-        if (activeQuoteHighlight != null) {
-            delay(2_450L)
-            activeQuoteHighlight = null
-        }
+    var activeQuoteHighlight by remember(noteId) { mutableStateOf<QuoteJumpTarget?>(null) }
+    var quoteJumpNonce by remember(noteId) { mutableStateOf(0) }
+    val quoteMorphRegistry = rememberHighlightMorphRegistry(activeQuoteHighlight?.nonce)
+    val searchMorphRegistry = rememberHighlightMorphRegistry(activeHighlightQuery)
+    LaunchedEffect(activeHighlightQuery) {
+        if (activeHighlightQuery.isNotEmpty()) activeQuoteHighlight = null
     }
     val onQuoteJump: (HexKey, String) -> Unit =
         remember(viewModel) {
             { parentId, quotedText ->
-                activeQuoteHighlight = parentId to quotedText
+                activeQuoteHighlight = QuoteJumpTarget(parentId, quotedText, ++quoteJumpNonce)
                 viewModel.scrollToNote(parentId)
             }
         }
@@ -741,9 +741,36 @@ fun RenderThreadFeed(
                 val isOwn = effectiveAuthorPubkey(item, zapSenderLookup) == mePubkey
                 val isUnread = display.threadUnreadDotsEnabled && item.idHex in transform.unreadIds
                 val hiddenChildCount = transform.hiddenSubtreeCounts[item.idHex] ?: 0
-                val quoteHit = activeQuoteHighlight?.takeIf { it.first == item.idHex }
-                val rowHighlightQuery = quoteHit?.second ?: if (item.idHex in searchHitIds) activeHighlightQuery else ""
+                val quoteHit = activeQuoteHighlight?.takeIf { it.noteId == item.idHex }
+                val isSearchHit = quoteHit == null && item.idHex in searchHitIds && activeHighlightQuery.isNotEmpty()
+                val rowHighlightQuery = quoteHit?.text ?: if (isSearchHit) activeHighlightQuery else ""
                 val rowHighlightExact = quoteHit != null
+                val morphTarget =
+                    remember(item.idHex, quoteHit != null, isSearchHit, quoteMorphRegistry, searchMorphRegistry) {
+                        when {
+                            quoteHit != null -> {
+                                HighlightMorphTarget(
+                                    itemId = item.idHex,
+                                    registry = quoteMorphRegistry,
+                                    settleDelayMs = HIGHLIGHT_JUMP_HOLD_MS,
+                                    showRestingUntilStart = false,
+                                )
+                            }
+
+                            isSearchHit -> {
+                                HighlightMorphTarget(
+                                    itemId = item.idHex,
+                                    registry = searchMorphRegistry,
+                                    settleDelayMs = HIGHLIGHT_SEARCH_SETTLE_MS,
+                                    showRestingUntilStart = true,
+                                )
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                    }
                 val itemMeta =
                     remember(
                         role,
@@ -799,7 +826,11 @@ fun RenderThreadFeed(
                     remember(item) {
                         (item.event as? BaseThreadedEvent)?.replyingTo() ?: item.replyTo?.lastOrNull()?.idHex
                     }
-                CompositionLocalProvider(LocalThreadItemMeta provides itemMeta, LocalCurrentNoteParentId provides parentNoteId) {
+                CompositionLocalProvider(
+                    LocalThreadItemMeta provides itemMeta,
+                    LocalHighlightMorphTarget provides morphTarget,
+                    LocalCurrentNoteParentId provides parentNoteId,
+                ) {
                     if (viewState.tab == ThreadViewTab.REPLIES && index == 0) {
                         // A git item's tools (diff, clone, status buttons) belong to its own thread.
                         CompositionLocalProvider(LocalGitThreadRoot provides item.idHex, LocalThreadReaderAnchors provides anchors) {
@@ -1155,7 +1186,10 @@ private fun CollapsedNoteCompose(
                         )
                     }
                 } else {
-                    val highlightQuery = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+                    val meta = LocalThreadItemMeta.current
+                    val highlightQuery = meta?.highlightQuery.orEmpty()
+                    val matchTokens = !(meta?.highlightExact ?: false)
+                    val morphController = LocalHighlightMorphController.current
                     val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
                     LoadDecryptedContent(baseNote, accountViewModel) { body ->
                         if (highlightQuery.isEmpty()) {
@@ -1166,9 +1200,21 @@ private fun CollapsedNoteCompose(
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
+                        } else if (morphController != null) {
+                            val ranges = remember(body, highlightQuery, matchTokens) { findHighlightRanges(body, highlightQuery, matchTokens = matchTokens) }
+                            val binding = rememberHighlightTextBinding(morphController, body, ranges)
+                            Text(
+                                text = body,
+                                color = MaterialTheme.colorScheme.placeholderText,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.trackHighlightText(binding, ranges.isNotEmpty()),
+                                onTextLayout = binding?.onTextLayout ?: {},
+                            )
                         } else {
                             Text(
-                                text = remember(body, highlightQuery, highlightColor) { buildHighlightedText(body, highlightQuery, highlightColor, matchTokens = true) },
+                                text = remember(body, highlightQuery, highlightColor, matchTokens) { buildHighlightedText(body, highlightQuery, highlightColor, matchTokens = matchTokens) },
                                 color = MaterialTheme.colorScheme.placeholderText,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -1331,272 +1377,259 @@ private fun FullBleedNoteCompose(
             accountViewModel,
         )
 
-    Column(
-        modifier
-            .drawBehind { drawRect(backgroundColor.value) }
-            .fillMaxWidth()
-            .padding(top = 10.dp),
-    ) {
-        val editState = observeEdits(baseNote = baseNote, accountViewModel = accountViewModel)
+    val morphController = rememberHighlightMorphController(baseNote.idHex, LocalThreadItemMeta.current?.highlightQuery.orEmpty())
 
-        // Zap receipts are signed by the recipient's lightning provider; show the
-        // sender from the embedded zap request instead of the service key.
-        val zapSender =
-            if (noteEvent is ZapReceiptEvent) {
-                observeZapSender(baseNote, accountViewModel).value
-            } else {
-                null
-            }
-
-        Row(
-            modifier =
-                Modifier
-                    .padding(start = 12.dp, end = 12.dp)
-                    .clickable(onClick = { (zapSender ?: baseNote.author)?.let { nav.nav(routeFor(it)) } }),
+    CompositionLocalProvider(LocalHighlightMorphController provides morphController) {
+        Column(
+            modifier
+                .drawBehind { drawRect(backgroundColor.value) }
+                .highlightMorphSurface(morphController, startCorner = 6.dp)
+                .fillMaxWidth()
+                .padding(top = 10.dp),
         ) {
-            if (zapSender != null) {
-                UserPicture(
-                    user = zapSender,
-                    size = Size55dp,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                )
-            } else {
-                NoteAuthorPicture(
-                    baseNote = baseNote,
-                    size = Size55dp,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                )
-            }
+            val editState = observeEdits(baseNote = baseNote, accountViewModel = accountViewModel)
 
-            Column(modifier = Modifier.padding(start = 10.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Size5dp),
-                ) {
-                    val threadMeta = LocalThreadItemMeta.current
-                    val showThreadBadges = threadMeta != null && threadMeta.hasVisibleBadge
-                    if (showThreadBadges) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            if (zapSender != null) {
-                                UsernameDisplay(zapSender, Modifier.weight(1f, fill = false), accountViewModel = accountViewModel)
-                            } else {
-                                NoteUsernameDisplay(baseNote, Modifier.weight(1f, fill = false), accountViewModel = accountViewModel, nav = nav)
+            // Zap receipts are signed by the recipient's lightning provider; show the
+            // sender from the embedded zap request instead of the service key.
+            val zapSender =
+                if (noteEvent is ZapReceiptEvent) {
+                    observeZapSender(baseNote, accountViewModel).value
+                } else {
+                    null
+                }
+
+            Row(
+                modifier =
+                    Modifier
+                        .padding(start = 12.dp, end = 12.dp)
+                        .clickable(onClick = { (zapSender ?: baseNote.author)?.let { nav.nav(routeFor(it)) } }),
+            ) {
+                if (zapSender != null) {
+                    UserPicture(
+                        user = zapSender,
+                        size = Size55dp,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                    )
+                } else {
+                    NoteAuthorPicture(
+                        baseNote = baseNote,
+                        size = Size55dp,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                    )
+                }
+
+                Column(modifier = Modifier.padding(start = 10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Size5dp),
+                    ) {
+                        val threadMeta = LocalThreadItemMeta.current
+                        val showThreadBadges = threadMeta != null && threadMeta.hasVisibleBadge
+                        if (showThreadBadges) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (zapSender != null) {
+                                    UsernameDisplay(zapSender, Modifier.weight(1f, fill = false), accountViewModel = accountViewModel)
+                                } else {
+                                    NoteUsernameDisplay(baseNote, Modifier.weight(1f, fill = false), accountViewModel = accountViewModel, nav = nav)
+                                }
+                                ThreadRoleBadges(
+                                    role = threadMeta.role,
+                                    isOwn = threadMeta.isOwn,
+                                    showOpBadge = threadMeta.showOpBadge,
+                                    showTpBadge = threadMeta.showTpBadge,
+                                    showYouBadge = threadMeta.showYouBadge,
+                                )
                             }
-                            ThreadRoleBadges(
-                                role = threadMeta.role,
-                                isOwn = threadMeta.isOwn,
-                                showOpBadge = threadMeta.showOpBadge,
-                                showTpBadge = threadMeta.showTpBadge,
-                                showYouBadge = threadMeta.showYouBadge,
-                            )
+                        } else if (zapSender != null) {
+                            UsernameDisplay(zapSender, Modifier.weight(1f), accountViewModel = accountViewModel)
+                        } else {
+                            NoteUsernameDisplay(baseNote, Modifier.weight(1f), accountViewModel = accountViewModel, nav = nav)
                         }
-                    } else if (zapSender != null) {
-                        UsernameDisplay(zapSender, Modifier.weight(1f), accountViewModel = accountViewModel)
-                    } else {
-                        NoteUsernameDisplay(baseNote, Modifier.weight(1f), accountViewModel = accountViewModel, nav = nav)
-                    }
 
-                    if (isDraft) {
-                        ObserveDraftEvent(baseNote, accountViewModel) { draftNote ->
-                            val isCommunityPost by remember(draftNote) {
-                                derivedStateOf { draftNote.event?.isACommunityPost() == true }
+                        if (isDraft) {
+                            ObserveDraftEvent(baseNote, accountViewModel) { draftNote ->
+                                val isCommunityPost by remember(draftNote) {
+                                    derivedStateOf { draftNote.event?.isACommunityPost() == true }
+                                }
+
+                                if (isCommunityPost) {
+                                    DisplayFollowingCommunityInPost(draftNote, accountViewModel, nav)
+                                } else {
+                                    DisplayFollowingHashtagsInPost(draftNote, accountViewModel, nav)
+                                }
+                            }
+                        } else {
+                            val isCommunityPost by remember(baseNote) {
+                                derivedStateOf { baseNote.event?.isACommunityPost() == true }
                             }
 
                             if (isCommunityPost) {
-                                DisplayFollowingCommunityInPost(draftNote, accountViewModel, nav)
+                                DisplayFollowingCommunityInPost(baseNote, accountViewModel, nav)
                             } else {
-                                DisplayFollowingHashtagsInPost(draftNote, accountViewModel, nav)
+                                DisplayFollowingHashtagsInPost(baseNote, accountViewModel, nav)
                             }
                         }
-                    } else {
-                        val isCommunityPost by remember(baseNote) {
-                            derivedStateOf { baseNote.event?.isACommunityPost() == true }
-                        }
 
-                        if (isCommunityPost) {
-                            DisplayFollowingCommunityInPost(baseNote, accountViewModel, nav)
-                        } else {
-                            DisplayFollowingHashtagsInPost(baseNote, accountViewModel, nav)
+                        CheckAndDisplayEditStatus(editState)
+
+                        Expiration(baseNote, accountViewModel)
+
+                        // The dotted TimeAgo carries its own " • " separator and the
+                        // options button has slack around its icon: keep the pair unspaced.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TimeAgo(note = baseNote, style = TimeAgoStyle.DottedTight)
+
+                            MoreOptionsButton(baseNote, editState, accountViewModel, nav)
                         }
                     }
 
-                    CheckAndDisplayEditStatus(editState)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Size5dp),
+                    ) {
+                        Column(
+                            Modifier.weight(1f),
+                        ) {
+                            if (noteEvent is IForkableEvent && noteEvent.isAFork()) {
+                                ShowForkInformation(noteEvent, Modifier, accountViewModel, nav)
+                            } else {
+                                ObserveDisplayNip05Status(
+                                    baseNote,
+                                    accountViewModel,
+                                    nav,
+                                )
+                            }
+                        }
 
-                    Expiration(baseNote, accountViewModel)
+                        val geo = remember { noteEvent.geoHashOrScope() }
+                        if (geo != null) {
+                            DisplayLocation(geo, accountViewModel, nav)
+                        }
 
-                    // The dotted TimeAgo carries its own " • " separator and the
-                    // options button has slack around its icon: keep the pair unspaced.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TimeAgo(note = baseNote, style = TimeAgoStyle.DottedTight)
+                        val baseReward = remember { noteEvent.bountyBaseReward()?.let { Reward(it) } }
+                        if (baseReward != null) {
+                            DisplayReward(baseReward, baseNote, accountViewModel)
+                        }
 
-                        MoreOptionsButton(baseNote, editState, accountViewModel, nav)
+                        val pow = remember(noteEvent) { noteEvent.strongPoWOrNull() }
+                        if (pow != null) {
+                            DisplayPoW(pow, accountViewModel)
+                        }
+
+                        if (isDraft) {
+                            DisplayDraft()
+                        }
+
+                        DisplayOtsIfInOriginal(baseNote, editState, accountViewModel)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Only the body reads larger in the thread; the author row, time, reactions
+            // and the rest of the note keep the feed's sizes.
+            ProvideTextStyle(TextStyle(fontSize = 18.sp, lineHeight = 1.20.em)) {
+                // Keep in sync with hasThreadHeader(): these kinds get a thread-only header here and a
+                // plain text body below instead of their feed card.
+                when (noteEvent) {
+                    is BadgeDefinitionEvent -> {
+                        BadgeDisplay(baseNote = baseNote, accountViewModel)
+                    }
+
+                    is LongFormContentEvent -> {
+                        RenderLongFormHeaderForThread(noteEvent, baseNote, accountViewModel, nav)
+                    }
+
+                    is ThreadEvent -> {
+                        RenderThreadHeaderForThread(noteEvent)
+                    }
+
+                    is WikiArticleEvent -> {
+                        RenderWikiHeaderForThread(noteEvent, accountViewModel, nav)
+                    }
+
+                    is NipTextEvent -> {
+                        // A NIP is opened to be read: its body starts expanded, not cut at "Show More".
+                        remember(baseNote.idHex) { ShowFullTextCache.cache.put(baseNote.idHex, true) }
+                        // While it is read, a new version of the NIP arrives and replaces this one in place.
+                        if (baseNote is AddressableNote) WatchNipSubscription(baseNote, accountViewModel)
+                        RenderNipHeaderForThread(noteEvent, nav, LocalThreadReaderAnchors.current)
+                    }
+
+                    is ClassifiedsEvent -> {
+                        RenderClassifiedsReaderForThread(noteEvent, baseNote, accountViewModel, nav)
+                    }
+
+                    is CodeSnippetEvent -> {
+                        RenderCodeSnippetHeaderForThread(noteEvent)
                     }
                 }
 
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Size5dp),
+                    modifier = PaddingHorizontal12Modifier,
                 ) {
-                    Column(
-                        Modifier.weight(1f),
-                    ) {
-                        if (noteEvent is IForkableEvent && noteEvent.isAFork()) {
-                            ShowForkInformation(noteEvent, Modifier, accountViewModel, nav)
-                        } else {
-                            ObserveDisplayNip05Status(
-                                baseNote,
-                                accountViewModel,
-                                nav,
-                            )
-                        }
-                    }
-
-                    val geo = remember { noteEvent.geoHashOrScope() }
-                    if (geo != null) {
-                        DisplayLocation(geo, accountViewModel, nav)
-                    }
-
-                    val baseReward = remember { noteEvent.bountyBaseReward()?.let { Reward(it) } }
-                    if (baseReward != null) {
-                        DisplayReward(baseReward, baseNote, accountViewModel)
-                    }
-
-                    val pow = remember(noteEvent) { noteEvent.strongPoWOrNull() }
-                    if (pow != null) {
-                        DisplayPoW(pow, accountViewModel)
-                    }
-
-                    if (isDraft) {
-                        DisplayDraft()
-                    }
-
-                    DisplayOtsIfInOriginal(baseNote, editState, accountViewModel)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Only the body reads larger in the thread; the author row, time, reactions
-        // and the rest of the note keep the feed's sizes.
-        ProvideTextStyle(TextStyle(fontSize = 18.sp, lineHeight = 1.20.em)) {
-            // Keep in sync with hasThreadHeader(): these kinds get a thread-only header here and a
-            // plain text body below instead of their feed card.
-            when (noteEvent) {
-                is BadgeDefinitionEvent -> {
-                    BadgeDisplay(baseNote = baseNote, accountViewModel)
-                }
-
-                is LongFormContentEvent -> {
-                    RenderLongFormHeaderForThread(noteEvent, baseNote, accountViewModel, nav)
-                }
-
-                is ThreadEvent -> {
-                    RenderThreadHeaderForThread(noteEvent)
-                }
-
-                is WikiArticleEvent -> {
-                    RenderWikiHeaderForThread(noteEvent, accountViewModel, nav)
-                }
-
-                is NipTextEvent -> {
-                    // A NIP is opened to be read: its body starts expanded, not cut at "Show More".
-                    remember(baseNote.idHex) { ShowFullTextCache.cache.put(baseNote.idHex, true) }
-                    // While it is read, a new version of the NIP arrives and replaces this one in place.
-                    if (baseNote is AddressableNote) WatchNipSubscription(baseNote, accountViewModel)
-                    RenderNipHeaderForThread(noteEvent, nav, LocalThreadReaderAnchors.current)
-                }
-
-                is ClassifiedsEvent -> {
-                    RenderClassifiedsReaderForThread(noteEvent, baseNote, accountViewModel, nav)
-                }
-
-                is CodeSnippetEvent -> {
-                    RenderCodeSnippetHeaderForThread(noteEvent)
-                }
-            }
-
-            Row(
-                modifier = PaddingHorizontal12Modifier,
-            ) {
-                Column {
-                    // Only what the thread view draws differently from the feed is listed here. Every
-                    // other kind goes through the feed's own per-kind dispatch (RenderNoteRow), so a
-                    // kind that gets a card there gets it here too instead of falling back to text.
-                    if (noteEvent is ChannelCreateEvent) {
-                        PublicChatChannelHeader(
-                            channelHex = noteEvent.id,
-                            sendToChannel = true,
-                            accountViewModel = accountViewModel,
-                            nav = nav,
-                        )
-                    } else if (noteEvent is ChannelMetadataEvent) {
-                        noteEvent.channelId()?.let {
+                    Column {
+                        // Only what the thread view draws differently from the feed is listed here. Every
+                        // other kind goes through the feed's own per-kind dispatch (RenderNoteRow), so a
+                        // kind that gets a card there gets it here too instead of falling back to text.
+                        if (noteEvent is ChannelCreateEvent) {
                             PublicChatChannelHeader(
-                                channelHex = it,
+                                channelHex = noteEvent.id,
                                 sendToChannel = true,
                                 accountViewModel = accountViewModel,
                                 nav = nav,
                             )
-                        }
-                    } else if (noteEvent is StarterPackEvent) {
-                        // The full pack here; the feed shows the short card.
-                        DisplayStarterPack(baseNote, false, accountViewModel, nav)
-                    } else if (noteEvent is ReleaseArtifactSetEvent && noteEvent.isNip82SoftwareRelease()) {
-                        // A plain NIP-51 release set has nothing extra to show here, so it takes the feed's list card.
-                        RenderSoftwareRelease(baseNote, canPreview, quotesLeft = 3, backgroundColor, accountViewModel, nav, expanded = true)
-                    } else if (noteEvent is ProductCollectionEvent) {
-                        // The collection's page: more of its products and shipping than a feed card.
-                        RenderProductCollection(baseNote, false, accountViewModel, nav, isPage = true)
-                    } else if (isDListItemPage(noteEvent)) {
-                        // The item's own page: a concept with a view of its own draws it (tier three).
-                        RenderDListItem(baseNote, 3, backgroundColor, accountViewModel, nav, isPage = true)
-                    } else if (noteEvent is DraftWrapEvent) {
-                        RenderDraft(baseNote, false, canPreview, 3, ReplyRenderType.FULL, backgroundColor, accountViewModel, nav)
-                    } else if (noteEvent is PublicationIndexEvent) {
-                        // Uncapped here: the thread view is where a publication is actually read,
-                        // so the whole table of contents is listed rather than a feed-sized taste.
-                        PublicationHeader(noteEvent, baseNote, false, canPreview, quotesLeft = 3, backgroundColor, accountViewModel, nav, MAX_THREAD_SECTIONS)
-                    } else if (noteEvent is ChatEvent) {
-                        RenderChat(
-                            note = baseNote,
-                            makeItShort = false,
-                            canPreview = canPreview,
-                            quotesLeft = 3,
-                            unPackReply = ReplyRenderType.NONE,
-                            backgroundColor = backgroundColor,
-                            accountViewModel = accountViewModel,
-                            nav = nav,
-                        )
-                    } else if (noteEvent is CommentEvent) {
-                        // A comment that answers a scope rather than a note has no in-cache parent, so
-                        // it surfaces here as the thread's own "master" note. Show that scope for
-                        // context, same as the reply-context branch in RenderTextEvent does for
-                        // non-root occurrences of the same comment.
-                        DisplayCommentScope(noteEvent, accountViewModel, nav)
-                        RenderTextEvent(
-                            baseNote,
-                            false,
-                            canPreview,
-                            quotesLeft = 3,
-                            unPackReply = ReplyRenderType.NONE,
-                            backgroundColor,
-                            editState,
-                            accountViewModel,
-                            nav,
-                        )
-                    } else if (hasThreadHeader(noteEvent)) {
-                        // The header above already drew the card's title/cover/summary; the body is the
-                        // full text, not the feed card, which would repeat that header. A NIP's body is
-                        // split at its headings so its table of contents and `#section` links can reach them.
-                        val anchors = if (noteEvent is NipTextEvent) LocalThreadReaderAnchors.current else null
-                        CompositionLocalProvider(LocalMarkdownAnchors provides anchors) {
+                        } else if (noteEvent is ChannelMetadataEvent) {
+                            noteEvent.channelId()?.let {
+                                PublicChatChannelHeader(
+                                    channelHex = it,
+                                    sendToChannel = true,
+                                    accountViewModel = accountViewModel,
+                                    nav = nav,
+                                )
+                            }
+                        } else if (noteEvent is StarterPackEvent) {
+                            // The full pack here; the feed shows the short card.
+                            DisplayStarterPack(baseNote, false, accountViewModel, nav)
+                        } else if (noteEvent is ReleaseArtifactSetEvent && noteEvent.isNip82SoftwareRelease()) {
+                            // A plain NIP-51 release set has nothing extra to show here, so it takes the feed's list card.
+                            RenderSoftwareRelease(baseNote, canPreview, quotesLeft = 3, backgroundColor, accountViewModel, nav, expanded = true)
+                        } else if (noteEvent is ProductCollectionEvent) {
+                            // The collection's page: more of its products and shipping than a feed card.
+                            RenderProductCollection(baseNote, false, accountViewModel, nav, isPage = true)
+                        } else if (isDListItemPage(noteEvent)) {
+                            // The item's own page: a concept with a view of its own draws it (tier three).
+                            RenderDListItem(baseNote, 3, backgroundColor, accountViewModel, nav, isPage = true)
+                        } else if (noteEvent is DraftWrapEvent) {
+                            RenderDraft(baseNote, false, canPreview, 3, ReplyRenderType.FULL, backgroundColor, accountViewModel, nav)
+                        } else if (noteEvent is PublicationIndexEvent) {
+                            // Uncapped here: the thread view is where a publication is actually read,
+                            // so the whole table of contents is listed rather than a feed-sized taste.
+                            PublicationHeader(noteEvent, baseNote, false, canPreview, quotesLeft = 3, backgroundColor, accountViewModel, nav, MAX_THREAD_SECTIONS)
+                        } else if (noteEvent is ChatEvent) {
+                            RenderChat(
+                                note = baseNote,
+                                makeItShort = false,
+                                canPreview = canPreview,
+                                quotesLeft = 3,
+                                unPackReply = ReplyRenderType.NONE,
+                                backgroundColor = backgroundColor,
+                                accountViewModel = accountViewModel,
+                                nav = nav,
+                            )
+                        } else if (noteEvent is CommentEvent) {
+                            // A comment that answers a scope rather than a note has no in-cache parent, so
+                            // it surfaces here as the thread's own "master" note. Show that scope for
+                            // context, same as the reply-context branch in RenderTextEvent does for
+                            // non-root occurrences of the same comment.
+                            DisplayCommentScope(noteEvent, accountViewModel, nav)
                             RenderTextEvent(
                                 baseNote,
                                 false,
@@ -1608,46 +1641,64 @@ private fun FullBleedNoteCompose(
                                 accountViewModel,
                                 nav,
                             )
+                        } else if (hasThreadHeader(noteEvent)) {
+                            // The header above already drew the card's title/cover/summary; the body is the
+                            // full text, not the feed card, which would repeat that header. A NIP's body is
+                            // split at its headings so its table of contents and `#section` links can reach them.
+                            val anchors = if (noteEvent is NipTextEvent) LocalThreadReaderAnchors.current else null
+                            CompositionLocalProvider(LocalMarkdownAnchors provides anchors) {
+                                RenderTextEvent(
+                                    baseNote,
+                                    false,
+                                    canPreview,
+                                    quotesLeft = 3,
+                                    unPackReply = ReplyRenderType.NONE,
+                                    backgroundColor,
+                                    editState,
+                                    accountViewModel,
+                                    nav,
+                                )
+                            }
+                        } else {
+                            RenderNoteRow(
+                                baseNote = baseNote,
+                                backgroundColor = backgroundColor,
+                                makeItShort = false,
+                                canPreview = canPreview,
+                                quotesLeft = 3,
+                                unPackReply = ReplyRenderType.NONE,
+                                editState = editState,
+                                accountViewModel = accountViewModel,
+                                nav = nav,
+                            )
                         }
-                    } else {
-                        RenderNoteRow(
-                            baseNote = baseNote,
-                            backgroundColor = backgroundColor,
-                            makeItShort = false,
-                            canPreview = canPreview,
-                            quotesLeft = 3,
-                            unPackReply = ReplyRenderType.NONE,
-                            editState = editState,
-                            accountViewModel = accountViewModel,
-                            nav = nav,
-                        )
                     }
                 }
             }
-        }
 
-        val zapSplits = remember(noteEvent) { noteEvent.hasZapSplitSetup() }
-        if (zapSplits) {
-            Spacer(modifier = DoubleVertSpacer)
-            Row(PaddingHorizontal12Modifier) {
-                DisplayZapSplits(noteEvent, false, accountViewModel, nav)
+            val zapSplits = remember(noteEvent) { noteEvent.hasZapSplitSetup() }
+            if (zapSplits) {
+                Spacer(modifier = DoubleVertSpacer)
+                Row(PaddingHorizontal12Modifier) {
+                    DisplayZapSplits(noteEvent, false, accountViewModel, nav)
+                }
             }
-        }
 
-        RenderApprovalIfNeeded(baseNote, accountViewModel, nav)
+            RenderApprovalIfNeeded(baseNote, accountViewModel, nav)
 
-        if (LocalThreadItemMeta.current?.unrollMode != true) {
-            ReactionsRow(
-                baseNote,
-                showReactionDetail = true,
-                addPadding = true,
-                editState = editState,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                chipsStartPadding = NoteHorizontalPadding,
-            )
-        } else {
-            Spacer(modifier = DoubleVertSpacer)
+            if (LocalThreadItemMeta.current?.unrollMode != true) {
+                ReactionsRow(
+                    baseNote,
+                    showReactionDetail = true,
+                    addPadding = true,
+                    editState = editState,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    chipsStartPadding = NoteHorizontalPadding,
+                )
+            } else {
+                Spacer(modifier = DoubleVertSpacer)
+            }
         }
     }
 }

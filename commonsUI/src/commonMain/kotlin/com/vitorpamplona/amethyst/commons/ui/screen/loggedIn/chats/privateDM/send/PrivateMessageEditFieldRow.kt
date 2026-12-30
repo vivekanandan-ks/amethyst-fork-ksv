@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +83,8 @@ import com.vitorpamplona.amethyst.commons.ui.note.ClickableUserPicture
 import com.vitorpamplona.amethyst.commons.ui.note.creators.userSuggestions.ShowUserSuggestionList
 import com.vitorpamplona.amethyst.commons.ui.note.timeAheadNoDot
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.rememberChatComposerFocus
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.privateDM.send.upload.RoomChatFileUploadDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.utils.DisplayReplyingToNote
 import com.vitorpamplona.amethyst.commons.ui.stringRes
@@ -264,6 +268,16 @@ fun EditField(
     val enterSends = rememberEnterSendsMessage()
     val display = LocalDisplaySettings.current
     val modernField = display.modernFloatingBars || display.modernTranslucentBlur
+    val replyBridge = LocalChatComposerReplyBridge.current
+    val focusRequester = rememberChatComposerFocus(channelScreenModel.replyTo.value)
+    DisposableEffect(replyBridge, channelScreenModel.message) {
+        replyBridge?.messageField = channelScreenModel.message
+        onDispose {
+            if (replyBridge?.messageField === channelScreenModel.message) {
+                replyBridge.messageField = null
+            }
+        }
+    }
 
     ThinPaddingTextField(
         state = channelScreenModel.message,
@@ -275,6 +289,7 @@ fun EditField(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .focusRequester(focusRequester)
                 .let { if (modernField) it.modernChromeSurface(shape = EditFieldBorder, isSecondaryPill = true, keepShape = true) else it }
                 .testTag("private-dm-message")
                 .sendOnEnter(

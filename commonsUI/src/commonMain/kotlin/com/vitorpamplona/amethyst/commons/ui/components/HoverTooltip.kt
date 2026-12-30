@@ -45,17 +45,20 @@ import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 @Composable
 fun HoverTooltip(
     text: String,
+    enableOnCompact: Boolean = false,
+    below: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val position = if (below) TooltipAnchorPosition.Below else TooltipAnchorPosition.Above
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
         // Never part of a selection around [content]: the tooltip is a popup, another layout
         // hierarchy, and a press while it shows inside a SelectionContainer (the coding-agent chat)
         // crashed the window sorting it with the selectable text ("layouts are not part of the
         // same hierarchy").
         tooltip = { PlainTooltip { DisableSelection { Text(text) } } },
         state = rememberTooltipState(),
-        enableUserInput = LocalScreenLayout.current.isLargeScreen,
+        enableUserInput = enableOnCompact || LocalScreenLayout.current.isLargeScreen,
         content = content,
     )
 }

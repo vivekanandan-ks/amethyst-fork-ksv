@@ -32,9 +32,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.vitorpamplona.amethyst.commons.model.ImmutableListOfLists
 import com.vitorpamplona.amethyst.commons.model.User
 import com.vitorpamplona.amethyst.commons.ui.richtext.CreateTextWithEmoji
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphController
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.THREAD_SEARCH_HIGHLIGHT_ALPHA
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.buildHighlightedText
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.findHighlightRanges
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightTextBinding
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.trackHighlightText
 
 /**
  * A user's name on one line: [displayName] with its custom emojis resolved against [tags], or the
@@ -52,9 +56,29 @@ fun UserNameText(
     textColor: Color = Color.Unspecified,
     textAlign: TextAlign? = null,
 ) {
-    val highlightQuery = LocalThreadItemMeta.current?.highlightQuery.orEmpty()
+    val meta = LocalThreadItemMeta.current
+    val highlightQuery = meta?.highlightQuery.orEmpty()
+    val controller = LocalHighlightMorphController.current
     if (displayName != null) {
         if (highlightQuery.isNotEmpty() && !displayName.contains(':')) {
+            if (controller != null) {
+                val matchTokens = !(meta?.highlightExact ?: false)
+                val ranges = remember(displayName, highlightQuery, matchTokens) { findHighlightRanges(displayName, highlightQuery, matchTokens = matchTokens) }
+                val binding = rememberHighlightTextBinding(controller, displayName, ranges)
+                if (binding != null) {
+                    Text(
+                        text = displayName,
+                        fontWeight = fontWeight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = modifier.trackHighlightText(binding, ranges.isNotEmpty()),
+                        color = textColor,
+                        textAlign = textAlign,
+                        onTextLayout = binding.onTextLayout,
+                    )
+                    return
+                }
+            }
             val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
             Text(
                 text = remember(displayName, highlightQuery, highlightColor) { buildHighlightedText(displayName, highlightQuery, highlightColor) },
@@ -80,6 +104,24 @@ fun UserNameText(
     } else {
         val raw = remember(user) { user.pubkeyDisplayHex() }
         if (highlightQuery.isNotEmpty()) {
+            if (controller != null) {
+                val matchTokens = !(meta?.highlightExact ?: false)
+                val ranges = remember(raw, highlightQuery, matchTokens) { findHighlightRanges(raw, highlightQuery, matchTokens = matchTokens) }
+                val binding = rememberHighlightTextBinding(controller, raw, ranges)
+                if (binding != null) {
+                    Text(
+                        text = raw,
+                        fontWeight = fontWeight,
+                        modifier = modifier.trackHighlightText(binding, ranges.isNotEmpty()),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = textColor,
+                        textAlign = textAlign,
+                        onTextLayout = binding.onTextLayout,
+                    )
+                    return
+                }
+            }
             val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = THREAD_SEARCH_HIGHLIGHT_ALPHA)
             Text(
                 text = remember(raw, highlightQuery, highlightColor) { buildHighlightedText(raw, highlightQuery, highlightColor) },

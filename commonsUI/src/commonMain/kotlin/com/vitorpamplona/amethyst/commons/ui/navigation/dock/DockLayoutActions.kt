@@ -25,13 +25,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +71,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.HoverTooltip
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuRow
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 
 /**
@@ -180,12 +184,18 @@ internal fun DockLayoutNameDialog(controller: DockController) {
             controller.namingLayout = false
         }
     }
-    AlertDialog(
-        onDismissRequest = { controller.namingLayout = false },
-        // A dialog's default surfaceContainerHigh is the field's own fill; one step lower keeps it visible.
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        title = { Text(stringRes(Res.string.dock_save_layout)) },
-        text = {
+    InWindowGlassDialog(
+        onDismiss = { controller.namingLayout = false },
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringRes(Res.string.dock_save_layout),
+                style = MaterialTheme.typography.headlineSmall,
+            )
             // The layouts' own icon marks the field, so its name needs no label above it.
             FormTextField(
                 value = name,
@@ -196,9 +206,14 @@ internal fun DockLayoutNameDialog(controller: DockController) {
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.focusRequester(focus),
             )
-        },
-        confirmButton = { TextButton(onClick = save, enabled = name.isNotBlank()) { Text(stringRes(Res.string.save)) } },
-        dismissButton = { TextButton(onClick = { controller.namingLayout = false }) { Text(stringRes(Res.string.cancel)) } },
-    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                TextButton(onClick = { controller.namingLayout = false }) { Text(stringRes(Res.string.cancel)) }
+                TextButton(onClick = save, enabled = name.isNotBlank()) { Text(stringRes(Res.string.save)) }
+            }
+        }
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

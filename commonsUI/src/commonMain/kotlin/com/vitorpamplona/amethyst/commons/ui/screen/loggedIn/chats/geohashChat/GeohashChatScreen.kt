@@ -92,15 +92,16 @@ import com.vitorpamplona.amethyst.commons.ui.navigation.topbars.TopBarExtensible
 import com.vitorpamplona.amethyst.commons.ui.note.platform.LoadCityName
 import com.vitorpamplona.amethyst.commons.ui.platform.LocalAppServices
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatOverlayContainer
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatActingIdentities
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatComposerReplyBridge
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatDisplayNameResolver
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatQuotePrefill
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatReactOverride
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatShowSelfAuthorName
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.LocalChatSuppressGeohash
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.RefreshingChatroomFeedView
-import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.appendChatQuote
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.datasource.ChannelFilterAssemblerSubscription
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.ChannelNewMessageViewModel
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.publicChannels.send.EditFieldRow
@@ -241,69 +242,76 @@ private fun GeohashChatRoom(
         allowBarHide = false,
     ) {
         Box(Modifier.fillMaxSize().imePaddingSafe()) {
-            ChatOverlayContainer(
-                bottomOverlay = {
-                    if (newMessageModel.geohashTeleported) {
-                        TeleportIndicatorRow()
+            val replyBridge = remember(newMessageModel) { ChatComposerReplyBridge() }
+            val onQuotePrefill =
+                remember(newMessageModel, replyBridge) {
+                    { note: Note, md: String ->
+                        newMessageModel.reply(note)
+                        replyBridge.applyQuote(newMessageModel.message, note, md)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        GeohashIdentityAvatar(
-                            model = newMessageModel,
-                            accountViewModel = accountViewModel,
-                            onRequestPostAsSelf = { showPostAsSelfWarning = true },
-                        )
-                        // Nudge the field left into the composer's fixed 10dp inset so the picture sits close
-                        // to the field rather than across a wide gap.
-                        Box(Modifier.weight(1f).offset(x = (-4).dp)) {
-                            EditFieldRow(
-                                channelScreenModel = newMessageModel,
+                }
+            CompositionLocalProvider(
+                LocalChatComposerReplyBridge provides replyBridge,
+                LocalChatQuotePrefill provides onQuotePrefill,
+            ) {
+                ChatOverlayContainer(
+                    bottomOverlay = {
+                        if (newMessageModel.geohashTeleported) {
+                            TeleportIndicatorRow()
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GeohashIdentityAvatar(
+                                model = newMessageModel,
                                 accountViewModel = accountViewModel,
-                                onSendNewMessage = feedViewModel.feedState::sendToTop,
-                                nav = nav,
+                                onRequestPostAsSelf = { showPostAsSelfWarning = true },
                             )
-                        }
-                    }
-                },
-            ) { listContentPadding, dayIndicatorTopOffset ->
-                CompositionLocalProvider(
-                    LocalChatShowSelfAuthorName provides true,
-                    LocalChatSuppressGeohash provides geohash,
-                    LocalChatActingIdentities provides myPubKeys,
-                    LocalChatReactOverride provides { note, reaction ->
-                        identity.react(note, reaction, newMessageModel.geohashPostAsSelf)
-                    },
-                    LocalChatDisplayNameResolver provides { note ->
-                        // Author line = nickname (throwaway keys have no profile) + a ✈ marker for
-                        // teleported senders (not physically in the cell). Folded into the name so it
-                        // needs no extra renderer seam.
-                        val event = note.event as? GeohashChatEvent
-                        val nick = event?.nickname()?.takeIf { it.isNotBlank() }
-                        val isTeleported = event?.isTeleported() == true
-                        when {
-                            nick != null && isTeleported -> "$nick ✈"
-                            nick != null -> nick
-                            isTeleported -> "${note.author?.pubkeyDisplayHex().orEmpty()} ✈"
-                            else -> null
-                        }
-                    },
-                ) {
-                    val onQuotePrefill =
-                        remember(newMessageModel) {
-                            { note: Note, md: String ->
-                                newMessageModel.reply(note)
-                                appendChatQuote(newMessageModel.message, md)
+                            // Nudge the field left into the composer's fixed 10dp inset so the picture sits close
+                            // to the field rather than across a wide gap.
+                            Box(Modifier.weight(1f).offset(x = (-4).dp)) {
+                                EditFieldRow(
+                                    channelScreenModel = newMessageModel,
+                                    accountViewModel = accountViewModel,
+                                    onSendNewMessage = feedViewModel.feedState::sendToTop,
+                                    nav = nav,
+                                )
                             }
                         }
-                    CompositionLocalProvider(LocalChatQuotePrefill provides onQuotePrefill) {
+                    },
+                ) { listContentPadding, dayIndicatorTopOffset ->
+                    CompositionLocalProvider(
+                        LocalChatShowSelfAuthorName provides true,
+                        LocalChatSuppressGeohash provides geohash,
+                        LocalChatActingIdentities provides myPubKeys,
+                        LocalChatReactOverride provides { note, reaction ->
+                            identity.react(note, reaction, newMessageModel.geohashPostAsSelf)
+                        },
+                        LocalChatDisplayNameResolver provides { note ->
+                            // Author line = nickname (throwaway keys have no profile) + a ✈ marker for
+                            // teleported senders (not physically in the cell). Folded into the name so it
+                            // needs no extra renderer seam.
+                            val event = note.event as? GeohashChatEvent
+                            val nick = event?.nickname()?.takeIf { it.isNotBlank() }
+                            val isTeleported = event?.isTeleported() == true
+                            when {
+                                nick != null && isTeleported -> "$nick ✈"
+                                nick != null -> nick
+                                isTeleported -> "${note.author?.pubkeyDisplayHex().orEmpty()} ✈"
+                                else -> null
+                            }
+                        },
+                    ) {
                         RefreshingChatroomFeedView(
                             feedContentState = feedViewModel.feedState,
                             accountViewModel = accountViewModel,
                             nav = nav,
                             routeForLastRead = "Channel/geohash:$geohash",
-                            onWantsToReply = newMessageModel::reply,
+                            onWantsToReply = { note ->
+                                newMessageModel.reply(note)
+                                replyBridge.requestFocus()
+                            },
                             onWantsToEditDraft = {},
                             contentPadding = listContentPadding,
                             dayIndicatorTopOffset = dayIndicatorTopOffset,

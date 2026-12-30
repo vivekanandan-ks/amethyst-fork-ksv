@@ -12432,4 +12432,16 @@
     <string name="modern_show_post_reactions_description">แสดงปุ่มอีโมจิรีแอ็กชันเหนือแถบการทำงานของแต่ละโพสต์โดยตรง</string>
     <string name="quick_action_quote_text">อ้างอิงข้อความ</string>
     <string name="quote_select_text_hint">เลือกข้อความที่ต้องการอ้างอิง</string>
+    <string name="modern_blur_intensity">ความแรงของภาพเบลอ</string>
+    <string name="modern_blur_intensity_description">ปรับความเข้มของภาพเบลอแบบฝ้าสำหรับแถบและป๊อปอัปโปร่งแสง</string>
+    <string name="emoji_added_in_packs">เพิ่มแล้วใน %1$d/%2$d</string>
+    <string name="messages_tab_personal">ส่วนตัว</string>
+    <string name="messages_tab_all_groups">กลุ่มทั้งหมด</string>
+    <string name="messages_tab_requests">คำขอ</string>
+    <string name="messages_tab_personal_hint">ข้อความส่วนตัวแบบ 1 ต่อ 1</string>
+    <string name="messages_tab_all_groups_hint">กลุ่ม DM, Marmot, NIP-29, สาธารณะ, Concord, cordn, จีโอแฮช และแชตชั่วคราว</string>
+    <string name="messages_tab_requests_hint">คำขอข้อความที่ยังไม่รับและคำเชิญที่รอดำเนินการ</string>
+    <string name="messages_tab_archived_hint">แชต Marmot ที่เก็บถาวร</string>
+    <string name="clear_quote">ล้างข้อความอ้างอิง</string>
+    <string name="scroll_to_bottom">à¹à¸¥à¸·à¹à¸­à¸à¸¥à¸à¸à¹à¸²à¸à¸¥à¹à¸²à¸</string>
 </resources>

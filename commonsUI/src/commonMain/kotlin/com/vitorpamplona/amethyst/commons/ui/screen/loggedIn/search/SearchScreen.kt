@@ -148,6 +148,12 @@ import com.vitorpamplona.amethyst.commons.ui.pluralStringRes
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.rooms.ChannelName
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.relays.common.BasicRelaySetupInfoClickableRow
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HIGHLIGHT_SEARCH_SETTLE_MS
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HighlightMorphTarget
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphTarget
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.ThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightMorphRegistry
 import com.vitorpamplona.amethyst.commons.ui.search.GroupCandidate
 import com.vitorpamplona.amethyst.commons.ui.search.SEARCH_PICKER_LIMIT
 import com.vitorpamplona.amethyst.commons.ui.search.SearchFieldState
@@ -806,6 +812,16 @@ private fun DisplaySearchResults(
     val notes by searchBarViewModel.searchResultsNotes.collectAsStateWithLifecycle()
     val emojis by searchBarViewModel.emojiResults.collectAsStateWithLifecycle()
     val emojiTerms by searchBarViewModel.emojiSearchTerms.collectAsStateWithLifecycle()
+    val highlightSpec by searchBarViewModel.highlightSpec.collectAsStateWithLifecycle()
+    val searchMorphRegistry = rememberHighlightMorphRegistry(highlightSpec)
+    val searchMeta =
+        remember(highlightSpec) {
+            if (highlightSpec.query.isEmpty()) {
+                null
+            } else {
+                ThreadItemMeta(highlightQuery = highlightSpec.query, highlightExact = highlightSpec.exact)
+            }
+        }
     val asksNothing by searchBarViewModel.queryAsksNothing.collectAsStateWithLifecycle()
     val settled by searchBarViewModel.searchSettled.collectAsStateWithLifecycle()
     val recent by searchBarViewModel.history.recent.collectAsStateWithLifecycle()
@@ -1035,12 +1051,30 @@ private fun DisplaySearchResults(
                 notes,
                 key = { _, item -> "n" + item.idHex },
             ) { _, item ->
-                NoteCompose(
-                    item,
-                    quotesLeft = 1,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                )
+                val morphTarget =
+                    remember(item.idHex, searchMorphRegistry, searchMeta) {
+                        if (searchMeta != null) {
+                            HighlightMorphTarget(
+                                itemId = item.idHex,
+                                registry = searchMorphRegistry,
+                                settleDelayMs = HIGHLIGHT_SEARCH_SETTLE_MS,
+                                showRestingUntilStart = true,
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                CompositionLocalProvider(
+                    LocalThreadItemMeta provides searchMeta,
+                    LocalHighlightMorphTarget provides morphTarget,
+                ) {
+                    NoteCompose(
+                        item,
+                        quotesLeft = 1,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                    )
+                }
 
                 HorizontalDivider(
                     thickness = DividerThickness,

@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -44,6 +46,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.vitorpamplona.amethyst.commons.model.User
 import com.vitorpamplona.amethyst.commons.model.navigation.routeFor
 import com.vitorpamplona.amethyst.commons.ui.components.LocalReadOnlyPreview
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowAnchoredPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.profile.header.UserProfileDropDownMenu
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
@@ -52,6 +56,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 /** How long the mouse rests on a face or name before its card opens. */
@@ -147,30 +152,63 @@ fun UserHoverCardAnchor(
 
     val scope = rememberCoroutineScope()
     val state = remember(user) { UserHoverCardState(scope) }
+    var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
 
-    Box(modifier.anchorHover(state)) {
+    Box(
+        modifier
+            .onGloballyPositioned { coords ->
+                if (!coords.isAttached) return@onGloballyPositioned
+                val r = coords.boundsInRoot()
+                anchorBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            }.anchorHover(state),
+    ) {
         content()
 
         if (state.isOpen) {
             val gap = with(LocalDensity.current) { CardGap.roundToPx() }
-            val positionProvider = remember(gap) { BelowOrAboveAnchor(gap) }
+            if (canUseInWindowGlassOverlay()) {
+                anchorBounds?.let { anchor ->
+                    InWindowAnchoredPopup(
+                        anchorBounds = anchor,
+                        onDismiss = state::dismiss,
+                        shape = CardShape,
+                        interceptOutsideClicks = false,
+                        extraOffset = IntOffset(0, gap),
+                    ) {
+                        UserHoverCard(
+                            user = user,
+                            accountViewModel = accountViewModel,
+                            nav = nav,
+                            onOpenProfile = {
+                                state.dismiss()
+                                nav.nav(routeFor(user))
+                            },
+                            onMoreOptions = state::openMenu,
+                            modifier = Modifier.cardHover(state),
+                            inGlassOverlay = true,
+                        )
+                    }
+                }
+            } else {
+                val positionProvider = remember(gap) { BelowOrAboveAnchor(gap) }
 
-            Popup(
-                popupPositionProvider = positionProvider,
-                onDismissRequest = state::dismiss,
-                properties = PopupProperties(focusable = false),
-            ) {
-                UserHoverCard(
-                    user = user,
-                    accountViewModel = accountViewModel,
-                    nav = nav,
-                    onOpenProfile = {
-                        state.dismiss()
-                        nav.nav(routeFor(user))
-                    },
-                    onMoreOptions = state::openMenu,
-                    modifier = Modifier.cardHover(state),
-                )
+                Popup(
+                    popupPositionProvider = positionProvider,
+                    onDismissRequest = state::dismiss,
+                    properties = PopupProperties(focusable = false),
+                ) {
+                    UserHoverCard(
+                        user = user,
+                        accountViewModel = accountViewModel,
+                        nav = nav,
+                        onOpenProfile = {
+                            state.dismiss()
+                            nav.nav(routeFor(user))
+                        },
+                        onMoreOptions = state::openMenu,
+                        modifier = Modifier.cardHover(state),
+                    )
+                }
             }
         }
 

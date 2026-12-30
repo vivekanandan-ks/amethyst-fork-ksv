@@ -29,9 +29,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +76,7 @@ import com.vitorpamplona.amethyst.commons.ui.components.FormDivider
 import com.vitorpamplona.amethyst.commons.ui.components.FormFieldSpacing
 import com.vitorpamplona.amethyst.commons.ui.components.FormTextField
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardVerticalScroll
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowGlassDialog
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.notifications.notificationTypeFilterLabel
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
@@ -136,14 +137,20 @@ internal fun DockAddColumnDialog(
     }
     var hashtag by remember { mutableStateOf("") }
     val tag = columnHashtag(hashtag)
-    AlertDialog(
-        onDismissRequest = dismiss,
-        // A dialog's default surfaceContainerHigh is the field's own fill; one step lower keeps it visible.
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        title = { Text(stringRes(Res.string.dock_add_column)) },
-        text = {
+    InWindowGlassDialog(
+        onDismiss = dismiss,
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringRes(Res.string.dock_add_column),
+                style = MaterialTheme.typography.headlineSmall,
+            )
             Column(
-                modifier = Modifier.keyboardVerticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f, fill = false).keyboardVerticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(FormFieldSpacing),
             ) {
                 FormCard {
@@ -169,12 +176,15 @@ internal fun DockAddColumnDialog(
                     keyboardActions = KeyboardActions(onDone = { if (tag != null) pick(Route.Hashtag(tag)) }),
                 )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (tag != null) pick(Route.Hashtag(tag)) }, enabled = tag != null) { Text(stringRes(Res.string.dock_add_column)) }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(stringRes(Res.string.cancel)) } },
-    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                TextButton(onClick = dismiss) { Text(stringRes(Res.string.cancel)) }
+                TextButton(onClick = { if (tag != null) pick(Route.Hashtag(tag)) }, enabled = tag != null) { Text(stringRes(Res.string.dock_add_column)) }
+            }
+        }
+    }
 }
 
 /** A notifications column that starts on one kind: replies, reposts, reactions or zaps. */

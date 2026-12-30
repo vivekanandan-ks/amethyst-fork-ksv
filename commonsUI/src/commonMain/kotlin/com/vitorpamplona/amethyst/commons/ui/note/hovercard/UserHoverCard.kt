@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +65,7 @@ import com.vitorpamplona.amethyst.commons.ui.theme.placeholderText
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 
 private val CardWidth = 340.dp
-private val CardShape = RoundedCornerShape(16.dp)
+internal val CardShape = RoundedCornerShape(16.dp)
 
 /**
  * A profile at a glance, opened by resting the mouse on someone's face or name: the same
@@ -83,17 +84,18 @@ fun UserHoverCard(
     onOpenProfile: () -> Unit,
     onMoreOptions: () -> Unit,
     modifier: Modifier = Modifier,
+    inGlassOverlay: Boolean = false,
 ) {
     val userInfo by observeUserInfo(user, accountViewModel)
     val metadata = userInfo?.info
     val tags = userInfo?.tags
-    val cardBackground = MaterialTheme.colorScheme.surfaceContainerHigh
+    val cardBackground = if (inGlassOverlay) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh
 
     Surface(
         shape = CardShape,
         color = cardBackground,
-        shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (inGlassOverlay) 0.dp else 8.dp,
+        border = if (inGlassOverlay) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.width(CardWidth),
     ) {
         Column {

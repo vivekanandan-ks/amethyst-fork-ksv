@@ -12964,4 +12964,16 @@
     <string name="modern_show_post_reactions_description">نمایش کپسول‌های ایموجی واکنش درست بالای نوار کنش‌های هر پست</string>
     <string name="quick_action_quote_text">نقل‌قول متن</string>
     <string name="quote_select_text_hint">متنی را برای نقل‌قول انتخاب کنید</string>
+    <string name="modern_blur_intensity">شدت محوشدگی</string>
+    <string name="modern_blur_intensity_description">تنظیم میزان محوشدگی مات برای نوارها و پنجره‌های بازشو نیمه‌شفاف</string>
+    <string name="emoji_added_in_packs">افزوده شده در %1$d/%2$d</string>
+    <string name="messages_tab_personal">شخصی</string>
+    <string name="messages_tab_all_groups">همه گروه‌ها</string>
+    <string name="messages_tab_requests">درخواست‌ها</string>
+    <string name="messages_tab_personal_hint">پیام‌های مستقیم دونفره</string>
+    <string name="messages_tab_all_groups_hint">گروه‌ها، Marmot، NIP-29، عمومی، Concord، cordn، ژئوهش و گفتگوهای موقت</string>
+    <string name="messages_tab_requests_hint">درخواست‌های پیام پذیرفته‌نشده و دعوت‌های در انتظار</string>
+    <string name="messages_tab_archived_hint">گفتگوهای بایگانی‌شده Marmot</string>
+    <string name="clear_quote">حذف نقل‌قول</string>
+    <string name="scroll_to_bottom">Ø§Ø³Ú©Ø±ÙÙ Ø¨Ù Ù¾Ø§ÛÛÙ</string>
 </resources>

@@ -14028,4 +14028,16 @@
     <string name="modern_show_post_reactions_description">Prikaži značke z emodžiji odzivov neposredno nad vrstico dejanj vsake objave</string>
     <string name="quick_action_quote_text">Citiraj besedilo</string>
     <string name="quote_select_text_hint">Izberite besedilo za citiranje</string>
+    <string name="modern_blur_intensity">Intenzivnost zameglitve</string>
+    <string name="modern_blur_intensity_description">Prilagodi jakost motne zameglitve za prosojne vrstice in pojavna okna</string>
+    <string name="emoji_added_in_packs">Dodano v %1$d/%2$d</string>
+    <string name="messages_tab_personal">Osebno</string>
+    <string name="messages_tab_all_groups">Vse skupine</string>
+    <string name="messages_tab_requests">Prošnje</string>
+    <string name="messages_tab_personal_hint">Neposredna sporočila 1 na 1</string>
+    <string name="messages_tab_all_groups_hint">Skupinski DM, Marmot, NIP-29, javni, Concord, cordn, geohash in začasni klepeti</string>
+    <string name="messages_tab_requests_hint">Nesprejete prošnje za sporočila in čakajoča povabila</string>
+    <string name="messages_tab_archived_hint">Arhivirani klepeti Marmot</string>
+    <string name="clear_quote">Počisti citat</string>
+    <string name="scroll_to_bottom">Pomakni na dno</string>
 </resources>

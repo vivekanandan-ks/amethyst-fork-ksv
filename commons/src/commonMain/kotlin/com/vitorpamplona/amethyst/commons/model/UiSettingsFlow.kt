@@ -88,6 +88,7 @@ class UiSettingsFlow(
     val modernFloatingToasts: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_FLOATING_TOASTS),
     val modernAnimatedTabs: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_ANIMATED_TABS),
     val modernShowPostReactions: MutableStateFlow<Boolean> = MutableStateFlow(DEFAULT_MODERN_SHOW_POST_REACTIONS),
+    val modernBlurRadiusDp: MutableStateFlow<Float> = MutableStateFlow(DEFAULT_MODERN_BLUR_RADIUS_DP),
 ) {
     val listOfFlows: List<Flow<Any?>> =
         listOf<Flow<Any?>>(
@@ -151,6 +152,7 @@ class UiSettingsFlow(
             modernFloatingToasts,
             modernAnimatedTabs,
             modernShowPostReactions,
+            modernBlurRadiusDp,
         )
 
     // emits at every change in any of the propertyes.
@@ -218,6 +220,7 @@ class UiSettingsFlow(
                 flows[57] as Boolean,
                 flows[58] as Boolean,
                 flows[59] as Boolean,
+                flows[60] as Float,
             )
         }
 
@@ -283,6 +286,7 @@ class UiSettingsFlow(
             modernFloatingToasts.value,
             modernAnimatedTabs.value,
             modernShowPostReactions.value,
+            modernBlurRadiusDp.value,
         )
 
     fun update(torSettings: UiSettings): Boolean {
@@ -528,6 +532,10 @@ class UiSettingsFlow(
             modernShowPostReactions.tryEmit(torSettings.modernShowPostReactions)
             any = true
         }
+        if (modernBlurRadiusDp.value != torSettings.modernBlurRadiusDp) {
+            modernBlurRadiusDp.tryEmit(torSettings.modernBlurRadiusDp)
+            any = true
+        }
 
         return any
     }
@@ -613,6 +621,7 @@ class UiSettingsFlow(
                 MutableStateFlow(uiSettings.modernFloatingToasts),
                 MutableStateFlow(uiSettings.modernAnimatedTabs),
                 MutableStateFlow(uiSettings.modernShowPostReactions),
+                MutableStateFlow(uiSettings.modernBlurRadiusDp),
             )
     }
 }

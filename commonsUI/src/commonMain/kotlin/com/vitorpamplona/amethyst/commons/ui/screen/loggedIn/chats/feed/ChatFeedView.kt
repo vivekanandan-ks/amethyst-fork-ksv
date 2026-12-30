@@ -20,22 +20,34 @@
  */
 package com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +59,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -58,10 +71,14 @@ import com.vitorpamplona.amethyst.commons.chats.ui.NewDateOrSubjectDivisor
 import com.vitorpamplona.amethyst.commons.chats.ui.watchChatGroupPosition
 import com.vitorpamplona.amethyst.commons.feeds.FeedContentState
 import com.vitorpamplona.amethyst.commons.feeds.FeedState
+import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
+import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.model.ChatLayoutType
 import com.vitorpamplona.amethyst.commons.model.Note
 import com.vitorpamplona.amethyst.commons.model.composer.DraftTagState
 import com.vitorpamplona.amethyst.commons.model.privateChats.isSubjectOnlyChatMessage
+import com.vitorpamplona.amethyst.commons.resources.Res
+import com.vitorpamplona.amethyst.commons.resources.scroll_to_bottom
 import com.vitorpamplona.amethyst.commons.ui.components.CrossfadeIfEnabled
 import com.vitorpamplona.amethyst.commons.ui.components.keyboardScrollable
 import com.vitorpamplona.amethyst.commons.ui.feeds.FeedEmpty
@@ -70,21 +87,27 @@ import com.vitorpamplona.amethyst.commons.ui.feeds.LoadingFeed
 import com.vitorpamplona.amethyst.commons.ui.feeds.rememberFeedItemAnimations
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalDisappearingScaffoldPadding
+import com.vitorpamplona.amethyst.commons.ui.layouts.modernChromeSurface
 import com.vitorpamplona.amethyst.commons.ui.navigation.navs.INav
 import com.vitorpamplona.amethyst.commons.ui.note.LocalCurrentNoteParentId
 import com.vitorpamplona.amethyst.commons.ui.note.LocalQuoteJump
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
 import com.vitorpamplona.amethyst.commons.ui.screen.SaveableFeedState
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.chats.feed.ChatroomMessageCompose
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HIGHLIGHT_JUMP_HOLD_MS
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.HighlightMorphTarget
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalHighlightMorphTarget
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.LocalThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.QuoteJumpTarget
 import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.ThreadItemMeta
+import com.vitorpamplona.amethyst.commons.ui.screen.loggedIn.threadview.rememberHighlightMorphRegistry
+import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.FeedPadding
 import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip01Core.core.HexKey
 import com.vitorpamplona.quartz.nip37Drafts.DraftWrapEvent
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val SUBJECT_ONLY_CONTENT_TYPE = -2
@@ -305,18 +328,15 @@ fun ChatFeedLoaded(
 
     val scope = rememberCoroutineScope()
     val highlightedNoteId = remember { mutableStateOf<String?>(null) }
-    var activeQuoteHighlight by remember { mutableStateOf<Pair<HexKey, String>?>(null) }
-    LaunchedEffect(activeQuoteHighlight) {
-        if (activeQuoteHighlight != null) {
-            delay(2_450L)
-            activeQuoteHighlight = null
-        }
-    }
+    var activeQuoteHighlight by remember { mutableStateOf<QuoteJumpTarget?>(null) }
+    var quoteJumpNonce by remember { mutableStateOf(0) }
+    val quoteMorphRegistry = rememberHighlightMorphRegistry(activeQuoteHighlight?.nonce)
 
     // A target inside a collapsed run is not a row: reveal the run, then scroll once it is drawn.
     var pendingScrollId by remember { mutableStateOf<String?>(null) }
     var pendingScrollHighlight by remember { mutableStateOf(true) }
     val scrollToNoteWithHighlight: (String, Boolean) -> Unit = { id, highlightRow ->
+        if (highlightRow) activeQuoteHighlight = null
         // A run first: its head is one of the rows, but drawn as the collapsed run.
         val run = outsideNetwork.byId[id]
         if (run != null) {
@@ -367,10 +387,23 @@ fun ChatFeedLoaded(
     val onQuoteJump: (HexKey, String) -> Unit =
         remember {
             { parentId, quotedText ->
-                activeQuoteHighlight = parentId to quotedText
+                highlightedNoteId.value = null
+                activeQuoteHighlight = QuoteJumpTarget(parentId, quotedText, ++quoteJumpNonce)
                 latestScrollToNote(parentId, false)
             }
         }
+    val replyBridge = LocalChatComposerReplyBridge.current
+    DisposableEffect(replyBridge) {
+        replyBridge?.jumpToReply = { target ->
+            val q = replyBridge.activeQuote?.takeIf { it.isNotBlank() && replyBridge.replyNoteId == target.idHex }
+            if (q != null) {
+                onQuoteJump(target.idHex, q)
+            } else {
+                latestScrollToNote(target.idHex, true)
+            }
+        }
+        onDispose { replyBridge?.jumpToReply = null }
+    }
 
     CompositionLocalProvider(LocalChatDayShownByFeed provides pinsDay, LocalQuoteJump provides onQuoteJump) {
         Box(Modifier.fillMaxSize()) {
@@ -447,14 +480,26 @@ fun ChatFeedLoaded(
                                     claimed.Render(item)
                                 } else {
                                     val parentNoteId = remember(item) { item.replyTo?.lastOrNull()?.idHex }
-                                    val quoteHit = activeQuoteHighlight?.takeIf { it.first == item.idHex }
+                                    val quoteHit = activeQuoteHighlight?.takeIf { it.noteId == item.idHex }
                                     val quoteMeta =
                                         remember(quoteHit) {
-                                            quoteHit?.let { ThreadItemMeta(highlightQuery = it.second, highlightExact = true) }
+                                            quoteHit?.let { ThreadItemMeta(highlightQuery = it.text, highlightExact = true) }
+                                        }
+                                    val quoteMorphTarget =
+                                        remember(quoteHit, quoteMorphRegistry, item.idHex) {
+                                            quoteHit?.let {
+                                                HighlightMorphTarget(
+                                                    itemId = item.idHex,
+                                                    registry = quoteMorphRegistry,
+                                                    settleDelayMs = HIGHLIGHT_JUMP_HOLD_MS,
+                                                    showRestingUntilStart = false,
+                                                )
+                                            }
                                         }
                                     CompositionLocalProvider(
                                         LocalCurrentNoteParentId provides parentNoteId,
                                         LocalThreadItemMeta provides quoteMeta,
+                                        LocalHighlightMorphTarget provides quoteMorphTarget,
                                     ) {
                                         ChatroomMessageCompose(
                                             baseNote = item,
@@ -487,6 +532,52 @@ fun ChatFeedLoaded(
             if (pinsDay) {
                 ChatFeedDayIndicator(listState, rows, docked = chatLayout == ChatLayoutType.COMPACT, topOffset = dayIndicatorTopOffset)
             }
+
+            ScrollToBottomButton(
+                listState = listState,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = contentPadding.calculateBottomPadding() + 8.dp),
+            )
+        }
+    }
+}
+
+/** Circular jump-to-latest button matching [BackToTopButton] for reverse-laid-out chat feeds. */
+@Composable
+internal fun ScrollToBottomButton(
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val isScrolledUp by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    val display = LocalDisplaySettings.current
+    val modern = display.modernFloatingBars || display.modernTranslucentBlur
+    AnimatedVisibility(
+        visible = isScrolledUp,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut(),
+        modifier = modifier,
+    ) {
+        SmallFloatingActionButton(
+            onClick = { scope.launch { listState.animateScrollToItem(0) } },
+            modifier = if (modern) Modifier.modernChromeSurface(shape = CircleShape, isSecondaryPill = true, keepShape = true) else Modifier,
+            shape = CircleShape,
+            containerColor = if (modern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            elevation =
+                if (modern) {
+                    FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+                } else {
+                    FloatingActionButtonDefaults.loweredElevation()
+                },
+        ) {
+            Icon(
+                symbol = MaterialSymbols.KeyboardArrowDown,
+                contentDescription = stringRes(Res.string.scroll_to_bottom),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

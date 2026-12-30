@@ -14028,4 +14028,16 @@
     <string name="modern_show_post_reactions_description">Pokazuj pastylki z emoji reakcji bezpośrednio nad paskiem akcji każdego posta</string>
     <string name="quick_action_quote_text">Cytuj tekst</string>
     <string name="quote_select_text_hint">Zaznacz tekst do zacytowania</string>
+    <string name="modern_blur_intensity">Intensywność rozmycia</string>
+    <string name="modern_blur_intensity_description">Dostosuj siłę matowego rozmycia dla półprzezroczystych pasków i okien wyskakujących</string>
+    <string name="emoji_added_in_packs">Dodano w %1$d/%2$d</string>
+    <string name="messages_tab_personal">Osobiste</string>
+    <string name="messages_tab_all_groups">Wszystkie grupy</string>
+    <string name="messages_tab_requests">Prośby</string>
+    <string name="messages_tab_personal_hint">Wiadomości bezpośrednie 1 na 1</string>
+    <string name="messages_tab_all_groups_hint">Grupowe DM, Marmot, NIP-29, publiczne, Concord, cordn, geohash i czaty tymczasowe</string>
+    <string name="messages_tab_requests_hint">Niezaakceptowane prośby o wiadomość i oczekujące zaproszenia</string>
+    <string name="messages_tab_archived_hint">Zarchiwizowane czaty Marmot</string>
+    <string name="clear_quote">Usuń cytat</string>
+    <string name="scroll_to_bottom">PrzewiÅ na dÃ³Å</string>
 </resources>
