@@ -315,18 +315,20 @@ fun ChatFeedLoaded(
 
     // A target inside a collapsed run is not a row: reveal the run, then scroll once it is drawn.
     var pendingScrollId by remember { mutableStateOf<String?>(null) }
-    val scrollToNote: (String) -> Unit = { id ->
+    var pendingScrollHighlight by remember { mutableStateOf(true) }
+    val scrollToNoteWithHighlight: (String, Boolean) -> Unit = { id, highlightRow ->
         // A run first: its head is one of the rows, but drawn as the collapsed run.
         val run = outsideNetwork.byId[id]
         if (run != null) {
             revealed = revealed + run.members.map { it.idHex }
+            pendingScrollHighlight = highlightRow
             pendingScrollId = id
         } else {
             val index = rows.indexOfFirst { it.idHex == id }
             if (index >= 0) {
                 scope.launch {
                     listState.animateScrollToItem(index)
-                    highlightedNoteId.value = id
+                    if (highlightRow) highlightedNoteId.value = id
                 }
             }
         }
@@ -339,13 +341,13 @@ fun ChatFeedLoaded(
         if (index >= 0) {
             pendingScrollId = null
             listState.animateScrollToItem(index)
-            highlightedNoteId.value = id
+            if (pendingScrollHighlight) highlightedNoteId.value = id
         }
     }
-    // One stable callback for every row: scrollToNote is rebuilt on each feed emission (it reads the
+    // One stable callback for every row: scrollToNoteWithHighlight is rebuilt on each feed emission (it reads the
     // current rows), and handing the rows a new lambda made every visible bubble recompose per message.
-    val latestScrollToNote by rememberUpdatedState(scrollToNote)
-    val onScrollToNote: (Note) -> Unit = remember { { note -> latestScrollToNote(note.idHex) } }
+    val latestScrollToNote by rememberUpdatedState(scrollToNoteWithHighlight)
+    val onScrollToNote: (Note) -> Unit = remember { { note -> latestScrollToNote(note.idHex, true) } }
 
     // External jump request (pinned-message bar). Keyed on the id alone, so a message arriving mid-jump
     // can't cancel the scroll animation or restart the effect. Always clears the request after one
@@ -353,7 +355,7 @@ fun ChatFeedLoaded(
     val jumpId = jumpToNoteId?.value
     LaunchedEffect(jumpId) {
         if (jumpId != null) {
-            scrollToNote(jumpId)
+            scrollToNoteWithHighlight(jumpId, true)
             onJumpHandled()
         }
     }
@@ -366,7 +368,7 @@ fun ChatFeedLoaded(
         remember {
             { parentId, quotedText ->
                 activeQuoteHighlight = parentId to quotedText
-                latestScrollToNote(parentId)
+                latestScrollToNote(parentId, false)
             }
         }
 

@@ -90,7 +90,6 @@ import com.vitorpamplona.amethyst.commons.ui.layouts.LocalChromeHazeState
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalOverlayHost
 import com.vitorpamplona.amethyst.commons.ui.layouts.LocalScreenLayout
 import com.vitorpamplona.amethyst.commons.ui.layouts.OverlayHostState
-import com.vitorpamplona.amethyst.commons.ui.layouts.recordModalBackdrop
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.LocalTabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.bottombars.TabReselectCoordinator
 import com.vitorpamplona.amethyst.commons.ui.navigation.dock.LocalDockController
@@ -438,7 +437,6 @@ private fun AppNavigation(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .recordModalBackdrop(overlayHost)
                     .let { if (appHazeState != null) it.hazeSource(state = appHazeState, inputSharing = HazeInputSharing.Always) else it },
             ) {
                 AppShellLayout(

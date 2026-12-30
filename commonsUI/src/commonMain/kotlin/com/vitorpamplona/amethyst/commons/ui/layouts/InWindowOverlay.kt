@@ -24,7 +24,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -50,10 +49,8 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -62,22 +59,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -86,10 +75,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
@@ -98,29 +84,20 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.vitorpamplona.amethyst.commons.service.image.argbPixelsToImageBitmap
 import com.vitorpamplona.amethyst.commons.ui.components.PlatformBackHandler
 import com.vitorpamplona.amethyst.commons.ui.components.rememberModalSheetState
 import com.vitorpamplona.amethyst.commons.ui.screen.LocalDisplaySettings
-import com.vitorpamplona.amethyst.commons.ui.theme.isLight
 import dev.chrisbanes.haze.blur.HazeBlurDefaults
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * In-window overlay host inside [AmethystApp]'s root window so dialogs, sheets, and menus can use
- * live Haze blur (or a Telegram-style frozen 1/12-scale blurred snapshot for modals, including
- * Android API < 31).
+ * GPU-side Haze blur on Desktop and Android 12+ without CPU readback or pop-in.
  */
 val LocalOverlayHost = compositionLocalOf<OverlayHostState?> { null }
 
-internal const val BACKDROP_DOWNSCALE = 12
-
 internal class OverlayEntry(
     val id: Any,
-    val isModal: Boolean,
     val onDismiss: () -> Unit,
     val content: @Composable () -> Unit,
 )
@@ -128,10 +105,6 @@ internal class OverlayEntry(
 @Stable
 class OverlayHostState {
     internal val entries = mutableStateListOf<OverlayEntry>()
-    internal val hasModal by derivedStateOf { entries.any { it.isModal } }
-    internal var captureRequested by mutableStateOf(false)
-    internal var frozenBackdrop by mutableStateOf<ImageBitmap?>(null)
-    internal var backdropLayer: GraphicsLayer? = null
 
     internal fun add(entry: OverlayEntry) {
         entries.add(entry)
@@ -142,146 +115,8 @@ class OverlayHostState {
     }
 }
 
-/**
- * Records the app content into a layer only while a modal overlay is capturing its one-shot
- * blurred snapshot (zero extra layer overhead during steady-state scrolling).
- */
-@Composable
-fun Modifier.recordModalBackdrop(host: OverlayHostState): Modifier {
-    val layer = rememberGraphicsLayer()
-    DisposableEffect(host, layer) {
-        host.backdropLayer = layer
-        onDispose { if (host.backdropLayer === layer) host.backdropLayer = null }
-    }
-    return this.drawWithContent {
-        if (host.captureRequested) {
-            layer.record { this@drawWithContent.drawContent() }
-            drawLayer(layer)
-        } else {
-            drawContent()
-        }
-    }
-}
-
-/** Downsamples row-major ARGB pixels by [scale] via box averaging, then applies a 2-pass box blur. */
-internal fun downsampleAndBoxBlur(
-    src: IntArray,
-    srcW: Int,
-    srcH: Int,
-    scale: Int = BACKDROP_DOWNSCALE,
-    radius: Int = 2,
-): Triple<IntArray, Int, Int> {
-    if (srcW <= 0 || srcH <= 0 || src.size < srcW * srcH) return Triple(IntArray(0), 0, 0)
-    val safeScale = scale.coerceAtLeast(1)
-    val dstW = (srcW / safeScale).coerceAtLeast(1)
-    val dstH = (srcH / safeScale).coerceAtLeast(1)
-    val dst = IntArray(dstW * dstH)
-
-    for (dy in 0 until dstH) {
-        val y0 = (dy * srcH) / dstH
-        val y1 = (((dy + 1) * srcH) / dstH).coerceAtLeast(y0 + 1).coerceAtMost(srcH)
-        for (dx in 0 until dstW) {
-            val x0 = (dx * srcW) / dstW
-            val x1 = (((dx + 1) * srcW) / dstW).coerceAtLeast(x0 + 1).coerceAtMost(srcW)
-            var aSum = 0
-            var rSum = 0
-            var gSum = 0
-            var bSum = 0
-            var count = 0
-            for (y in y0 until y1) {
-                val row = y * srcW
-                for (x in x0 until x1) {
-                    val p = src[row + x]
-                    aSum += (p ushr 24) and 0xFF
-                    rSum += (p ushr 16) and 0xFF
-                    gSum += (p ushr 8) and 0xFF
-                    bSum += p and 0xFF
-                    count++
-                }
-            }
-            dst[dy * dstW + dx] = ((aSum / count) shl 24) or ((rSum / count) shl 16) or ((gSum / count) shl 8) or (bSum / count)
-        }
-    }
-
-    if (radius <= 0 || (dstW < 2 && dstH < 2)) return Triple(dst, dstW, dstH)
-    val tmp = IntArray(dst.size)
-    repeat(2) {
-        // Horizontal pass
-        for (y in 0 until dstH) {
-            val row = y * dstW
-            for (x in 0 until dstW) {
-                val x0 = (x - radius).coerceAtLeast(0)
-                val x1 = (x + radius).coerceAtMost(dstW - 1)
-                var aSum = 0
-                var rSum = 0
-                var gSum = 0
-                var bSum = 0
-                val count = x1 - x0 + 1
-                for (k in x0..x1) {
-                    val p = dst[row + k]
-                    aSum += (p ushr 24) and 0xFF
-                    rSum += (p ushr 16) and 0xFF
-                    gSum += (p ushr 8) and 0xFF
-                    bSum += p and 0xFF
-                }
-                tmp[row + x] = ((aSum / count) shl 24) or ((rSum / count) shl 16) or ((gSum / count) shl 8) or (bSum / count)
-            }
-        }
-        // Vertical pass
-        for (y in 0 until dstH) {
-            val y0 = (y - radius).coerceAtLeast(0)
-            val y1 = (y + radius).coerceAtMost(dstH - 1)
-            val count = y1 - y0 + 1
-            for (x in 0 until dstW) {
-                var aSum = 0
-                var rSum = 0
-                var gSum = 0
-                var bSum = 0
-                for (k in y0..y1) {
-                    val p = tmp[k * dstW + x]
-                    aSum += (p ushr 24) and 0xFF
-                    rSum += (p ushr 16) and 0xFF
-                    gSum += (p ushr 8) and 0xFF
-                    bSum += p and 0xFF
-                }
-                dst[y * dstW + x] = ((aSum / count) shl 24) or ((rSum / count) shl 16) or ((gSum / count) shl 8) or (bSum / count)
-            }
-        }
-    }
-    return Triple(dst, dstW, dstH)
-}
-
 @Composable
 fun InWindowOverlayHost(state: OverlayHostState) {
-    val windowSize = LocalWindowInfo.current.containerSize
-    LaunchedEffect(state.hasModal, windowSize) {
-        if (!state.hasModal) {
-            state.captureRequested = false
-            state.frozenBackdrop = null
-            return@LaunchedEffect
-        }
-        val layer = state.backdropLayer ?: return@LaunchedEffect
-        state.frozenBackdrop = null
-        state.captureRequested = true
-        // Wait two frames so record() executes once before GPU readback.
-        withFrameNanos { }
-        withFrameNanos { }
-        val captured = runCatching { layer.toImageBitmap() }.getOrNull()
-        state.captureRequested = false
-        if (captured != null && captured.width > 0 && captured.height > 0) {
-            val blurred =
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        val pixels = IntArray(captured.width * captured.height)
-                        captured.readPixels(pixels)
-                        val (out, w, h) = downsampleAndBoxBlur(pixels, captured.width, captured.height)
-                        if (w > 0 && h > 0) argbPixelsToImageBitmap(out, w, h) else null
-                    }.getOrNull()
-                }
-            if (state.hasModal) state.frozenBackdrop = blurred
-        }
-    }
-
     if (state.entries.isEmpty()) return
 
     PlatformBackHandler(onBack = {
@@ -313,65 +148,19 @@ fun InWindowOverlayHost(state: OverlayHostState) {
     }
 }
 
-/** True when in-window modal overlays (with frozen snapshot blur, including Android < 31) can be hosted. */
+/** True when GPU Haze blur can sample the app content behind an in-window overlay (Desktop, Android 12+). */
 @Composable
-fun canUseInWindowModalOverlay(): Boolean {
+fun canUseInWindowGlassOverlay(): Boolean {
     val display = LocalDisplaySettings.current
-    return display.modernTranslucentBlur && !display.performanceMode && LocalOverlayHost.current != null
-}
-
-/** True when live Haze blur can sample the app content behind an in-window anchored popup. */
-@Composable
-fun canUseInWindowGlassOverlay(): Boolean =
-    canUseInWindowModalOverlay() &&
+    return display.modernTranslucentBlur &&
+        !display.performanceMode &&
+        LocalOverlayHost.current != null &&
         LocalChromeHazeState.current != null &&
         HazeBlurDefaults.isBlurEnabledByDefault()
-
-/**
- * Draws the modal's slice of [frozenBackdrop] when captured (skipping per-frame Haze blur and
- * giving Android API < 31 real frosted glass), otherwise falls back to [modernChromeSurface].
- */
-@Composable
-private fun Modifier.modalGlassSurface(
-    shape: Shape,
-    tintBaseColor: Color,
-): Modifier {
-    val frozen = LocalOverlayHost.current?.frozenBackdrop
-    if (frozen == null) {
-        return this.modernChromeSurface(shape = shape, keepShape = true, tintBaseColor = tintBaseColor)
-    }
-    val scheme = MaterialTheme.colorScheme
-    val isLight = scheme.isLight
-    val tint = tintBaseColor.copy(alpha = if (isLight) TINT_ALPHA_LIGHT else TINT_ALPHA_DARK)
-    val rimBrush = if (isLight) LightRimBrush else DarkRimBrush
-    val windowSize = LocalWindowInfo.current.containerSize
-    var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    return this
-        .clip(shape)
-        .onGloballyPositioned { coords = it }
-        .drawWithContent {
-            if (windowSize.width > 0 && windowSize.height > 0 && size.width > 0f && size.height > 0f) {
-                val rootPos = coords?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
-                val srcX = ((rootPos.x / windowSize.width) * frozen.width).roundToInt().coerceIn(0, frozen.width - 1)
-                val srcY = ((rootPos.y / windowSize.height) * frozen.height).roundToInt().coerceIn(0, frozen.height - 1)
-                val srcW = ((size.width / windowSize.width) * frozen.width).roundToInt().coerceIn(1, frozen.width - srcX)
-                val srcH = ((size.height / windowSize.height) * frozen.height).roundToInt().coerceIn(1, frozen.height - srcY)
-                drawImage(
-                    image = frozen,
-                    srcOffset = IntOffset(srcX, srcY),
-                    srcSize = IntSize(srcW, srcH),
-                    dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                    filterQuality = FilterQuality.Medium,
-                )
-            }
-            drawRect(tint)
-            drawContent()
-        }.border(width = 0.5.dp, brush = rimBrush, shape = shape)
 }
 
 @Composable
 private fun RegisterOverlay(
-    isModal: Boolean,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -380,14 +169,14 @@ private fun RegisterOverlay(
     val currentDismiss by rememberUpdatedState(onDismiss)
     val currentContent by rememberUpdatedState(content)
     DisposableEffect(host, id) {
-        host.add(OverlayEntry(id, isModal = isModal, onDismiss = { currentDismiss() }, content = { currentContent() }))
+        host.add(OverlayEntry(id, onDismiss = { currentDismiss() }, content = { currentContent() }))
         onDispose { host.remove(id) }
     }
 }
 
 /**
- * Centered dialog rendered inside [LocalOverlayHost] with one-shot frozen blurred backdrop
- * (works on Android 11+, Desktop, and iOS), else a standard Compose [Dialog].
+ * Centered dialog rendered inside [LocalOverlayHost] with GPU Haze blur on Desktop and Android 12+,
+ * else a standard Compose [Dialog] with translucent styling on Android < 31.
  */
 @Composable
 fun InWindowGlassDialog(
@@ -397,8 +186,8 @@ fun InWindowGlassDialog(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    if (canUseInWindowModalOverlay()) {
-        RegisterOverlay(isModal = true, onDismiss = onDismiss) {
+    if (canUseInWindowGlassOverlay()) {
+        RegisterOverlay(onDismiss = onDismiss) {
             Box(
                 modifier =
                     Modifier
@@ -416,15 +205,18 @@ fun InWindowGlassDialog(
                     color = Color.Transparent,
                     contentColor = scheme.onSurface,
                     modifier =
-                        modifier
+                        Modifier
                             .padding(horizontal = 24.dp, vertical = 24.dp)
-                            .widthIn(max = 520.dp)
+                            // Cap width before caller modifier so fillMaxWidth() cannot expand to full window.
+                            .widthIn(max = 460.dp)
+                            .then(modifier)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {},
-                            ).modalGlassSurface(
+                            ).modernChromeSurface(
                                 shape = shape,
+                                keepShape = true,
                                 tintBaseColor = scheme.surfaceContainerHigh,
                             ),
                 ) {
@@ -451,8 +243,8 @@ fun InWindowGlassDialog(
 private val GlassSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
- * Bottom sheet rendered inside [LocalOverlayHost] with one-shot frozen blurred backdrop and
- * vertical drag-to-dismiss, falling back to Material3 [ModalBottomSheet] otherwise.
+ * Bottom sheet rendered inside [LocalOverlayHost] with GPU Haze blur and vertical drag-to-dismiss
+ * on Desktop and Android 12+, falling back to Material3 [ModalBottomSheet] otherwise.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -463,8 +255,8 @@ fun InWindowGlassBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    if (canUseInWindowModalOverlay()) {
-        RegisterOverlay(isModal = true, onDismiss = onDismiss) {
+    if (canUseInWindowGlassOverlay()) {
+        RegisterOverlay(onDismiss = onDismiss) {
             val density = LocalDensity.current
             val maxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * maxHeightFraction).toDp() }
             val dismissThresholdPx = with(density) { 120.dp.toPx() }
@@ -559,8 +351,9 @@ fun InWindowGlassBottomSheet(
                                 state = draggableState,
                                 orientation = Orientation.Vertical,
                                 onDragStopped = { velocity -> settle(velocity) },
-                            ).modalGlassSurface(
+                            ).modernChromeSurface(
                                 shape = GlassSheetShape,
+                                keepShape = true,
                                 tintBaseColor = scheme.surfaceContainerHigh,
                             ).clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -609,7 +402,7 @@ fun InWindowAnchoredPopup(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    RegisterOverlay(isModal = false, onDismiss = onDismiss) {
+    RegisterOverlay(onDismiss = onDismiss) {
         val windowSize = LocalWindowInfo.current.containerSize
         val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
         var popupSize by remember { mutableStateOf(IntSize.Zero) }

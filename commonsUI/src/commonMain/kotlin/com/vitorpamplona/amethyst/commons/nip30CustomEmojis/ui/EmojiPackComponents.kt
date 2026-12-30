@@ -79,6 +79,7 @@ import com.vitorpamplona.amethyst.commons.model.PendingActions.ListKind
 import com.vitorpamplona.amethyst.commons.model.cache.LocalCache
 import com.vitorpamplona.amethyst.commons.model.cache.filterIntoSet
 import com.vitorpamplona.amethyst.commons.model.navigation.Route
+import com.vitorpamplona.amethyst.commons.notices.EmojiListNotice
 import com.vitorpamplona.amethyst.commons.relayClient.event.observeNoteEvent
 import com.vitorpamplona.amethyst.commons.resources.Res
 import com.vitorpamplona.amethyst.commons.resources.add_to_emoji_list
@@ -114,6 +115,7 @@ import com.vitorpamplona.amethyst.commons.viewmodels.AccountViewModel
 import com.vitorpamplona.quartz.nip30CustomEmoji.EmojiUrlTag
 import com.vitorpamplona.quartz.nip30CustomEmoji.pack.EmojiPackEvent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -382,6 +384,8 @@ private fun AddEmojiToOwnedPackSection(
     val ownedPacks by accountViewModel.account.ownedEmojiPacks.latestEmojiPacks
         .collectAsStateWithLifecycle()
     var newPackName by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val account = accountViewModel.account
 
     Column(
@@ -405,11 +409,20 @@ private fun AddEmojiToOwnedPackSection(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable(enabled = !alreadyHas) {
-                                    account.scope.launch(Dispatchers.IO) {
-                                        account.addEmojiToOwnedPack(pack.dTag(), emoji, isPrivate = false)
+                                .clickable(enabled = !alreadyHas && !busy) {
+                                    busy = true
+                                    scope.launch {
+                                        val selected =
+                                            withContext(Dispatchers.IO) {
+                                                account.addEmojiToOwnedPack(pack.dTag(), emoji, isPrivate = false)
+                                            }
+                                        busy = false
+                                        if (selected) {
+                                            onAdded()
+                                        } else {
+                                            accountViewModel.notices.notify(EmojiListNotice.NotLoaded)
+                                        }
                                     }
-                                    onAdded()
                                 }.padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
@@ -435,18 +448,28 @@ private fun AddEmojiToOwnedPackSection(
             onValueChange = { newPackName = it },
             label = { Text(stringRes(Res.string.emoji_pack_name_label)) },
             singleLine = true,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         )
         TextButton(
-            enabled = newPackName.isNotBlank(),
+            enabled = newPackName.isNotBlank() && !busy,
             modifier = Modifier.align(Alignment.End),
             onClick = {
                 val title = newPackName.trim()
-                account.scope.launch(Dispatchers.IO) {
-                    account.createOwnedEmojiPackWithEmoji(title, emoji)
+                busy = true
+                scope.launch {
+                    val selected =
+                        withContext(Dispatchers.IO) {
+                            account.createOwnedEmojiPackWithEmoji(title, emoji)
+                        }
+                    busy = false
+                    newPackName = ""
+                    if (selected) {
+                        onAdded()
+                    } else {
+                        accountViewModel.notices.notify(EmojiListNotice.NotLoaded)
+                    }
                 }
-                newPackName = ""
-                onAdded()
             },
         ) {
             Icon(MaterialSymbols.Add, contentDescription = null, modifier = Modifier.size(18.dp))

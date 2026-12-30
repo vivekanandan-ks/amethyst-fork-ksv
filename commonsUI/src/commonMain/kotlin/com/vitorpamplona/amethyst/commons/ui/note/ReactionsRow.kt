@@ -2025,22 +2025,24 @@ fun ReactionChoicePopup(
     )
 
     val anchor = anchorBounds
-    if (canUseInWindowGlassOverlay() && anchor != null) {
-        InWindowAnchoredPopup(
-            anchorBounds = anchor,
-            onDismiss = { visibilityState.targetState = false },
-            shape = FloatingTabPillShape,
-            placeAbove = true,
-            extraOffset = IntOffset(0, iconSizePx),
-        ) {
-            ReactionChoicePopupContent(
-                reactions,
-                toRemove = toRemove,
-                onClick = sendReaction,
-                onChangeAmount = onChangeAmount,
-                onExpand = { expandedPicker = true },
-                inGlassOverlay = true,
-            )
+    if (canUseInWindowGlassOverlay()) {
+        if (anchor != null) {
+            InWindowAnchoredPopup(
+                anchorBounds = anchor,
+                onDismiss = { visibilityState.targetState = false },
+                shape = FloatingTabPillShape,
+                placeAbove = true,
+                extraOffset = IntOffset(0, iconSizePx),
+            ) {
+                ReactionChoicePopupContent(
+                    reactions,
+                    toRemove = toRemove,
+                    onClick = sendReaction,
+                    onChangeAmount = onChangeAmount,
+                    onExpand = { expandedPicker = true },
+                    inGlassOverlay = true,
+                )
+            }
         }
         return
     }
@@ -3024,15 +3026,17 @@ fun ZapAmountChoicePopup(
     }
 
     val anchor = anchorBounds
-    if (canUseInWindowGlassOverlay() && anchor != null) {
-        InWindowAnchoredPopup(
-            anchorBounds = anchor,
-            onDismiss = { visibilityState.targetState = false },
-            shape = FloatingTabPillShape,
-            placeAbove = true,
-            extraOffset = IntOffset(0, yOffset),
-        ) {
-            zapContent(true)
+    if (canUseInWindowGlassOverlay()) {
+        if (anchor != null) {
+            InWindowAnchoredPopup(
+                anchorBounds = anchor,
+                onDismiss = { visibilityState.targetState = false },
+                shape = FloatingTabPillShape,
+                placeAbove = true,
+                extraOffset = IntOffset(0, yOffset),
+            ) {
+                zapContent(true)
+            }
         }
         return
     }
@@ -3082,11 +3086,25 @@ fun ZapAmountChoicePopupContent(
         grid()
         return
     }
+    val display = LocalDisplaySettings.current
+    val floating = display.modernFloatingBars
+    val translucent = display.modernTranslucentBlur
+    val scheme = MaterialTheme.colorScheme
+    val shape = if (floating) FloatingTabPillShape else SmallBorder
+    val containerColor = if (translucent) scheme.surfaceContainerHigh.copy(alpha = 0.88f) else scheme.surfaceVariant
+    val border =
+        if (translucent) {
+            val rim = if (scheme.isLight) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.12f)
+            BorderStroke(0.5.dp, rim)
+        } else {
+            null
+        }
     Box(HalfPadding, contentAlignment = Center) {
-        ElevatedCard(
-            shape = SmallBorder,
-            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 8.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        Surface(
+            shape = shape,
+            shadowElevation = if (translucent) 2.dp else 8.dp,
+            color = containerColor,
+            border = border,
         ) {
             grid()
         }

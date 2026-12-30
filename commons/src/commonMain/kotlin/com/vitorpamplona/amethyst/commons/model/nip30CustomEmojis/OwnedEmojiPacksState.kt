@@ -156,16 +156,19 @@ class OwnedEmojiPacksState(
         account.sendMyPublicAndPrivateOutbox(EmojiPackActions.create(signer, title, description, image))
     }
 
-    /** Creates a new emoji pack already containing [emojiTag] in a single publishable event. */
+    /** Creates a new emoji pack containing [emojiTag] and adds it to the kind 10030 list; false if the list is not loaded yet. */
     suspend fun createPackWithEmoji(
         title: String,
         emojiTag: EmojiUrlTag,
         account: Account,
-    ) {
+    ): Boolean {
         require(EmojiUrlTag.isValidShortcode(emojiTag.code)) { "Invalid emoji shortcode: ${emojiTag.code}" }
         val pack = EmojiPackActions.create(signer, title)
         val populated = EmojiPackActions.addEmojis(signer, pack, listOf(emojiTag), isPrivate = false, EmojiPackActions.OnConflict.REPLACE)
-        account.sendMyPublicAndPrivateOutbox(populated.event ?: pack)
+        val finalEvent = populated.event ?: pack
+        account.sendMyPublicAndPrivateOutbox(finalEvent)
+        val packNote = cache.getOrCreateAddressableNote(finalEvent.address())
+        return account.addEmojiPack(packNote)
     }
 
     suspend fun updateMetadata(
@@ -179,15 +182,20 @@ class OwnedEmojiPacksState(
         account.sendMyPublicAndPrivateOutbox(EmojiPackActions.updateMetadata(signer, packEvent, newTitle, newDescription, newImage))
     }
 
-    /** Adds one emoji, replacing the one with the same shortcode in that bucket if there is one. */
+    /** Adds one emoji (replacing a matching shortcode) and selects the pack in kind 10030; false if missing or list not loaded. */
     suspend fun addEmoji(
         dTag: String,
         emojiTag: EmojiUrlTag,
         isPrivate: Boolean,
         account: Account,
-    ) {
+    ): Boolean {
         require(EmojiUrlTag.isValidShortcode(emojiTag.code)) { "Invalid emoji shortcode: ${emojiTag.code}" }
-        addEmojis(dTag, listOf(emojiTag), isPrivate, EmojiPackActions.OnConflict.REPLACE, account)
+        addEmojis(dTag, listOf(emojiTag), isPrivate, EmojiPackActions.OnConflict.REPLACE, account) ?: return false
+        val packNote = getOwnedEmojiPackNote(dTag) ?: return false
+        if (packNote.idHex !in account.emoji.selectedPackIds.value) {
+            return account.addEmojiPack(packNote)
+        }
+        return true
     }
 
     /** Adds many emojis in one new version of the pack; null when the pack is not in the cache. */
