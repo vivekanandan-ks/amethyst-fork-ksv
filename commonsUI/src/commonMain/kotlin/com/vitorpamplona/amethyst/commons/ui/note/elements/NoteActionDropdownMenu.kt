@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -45,10 +46,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -57,14 +62,18 @@ import com.vitorpamplona.amethyst.commons.icons.symbols.Icon
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbol
 import com.vitorpamplona.amethyst.commons.icons.symbols.MaterialSymbols
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedDropdownMenu
+import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuColumn
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuFirstRowInset
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuItemModifier
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSection
 import com.vitorpamplona.amethyst.commons.ui.components.RoundedMenuSurface
 import com.vitorpamplona.amethyst.commons.ui.components.SubmenuPositionProvider
+import com.vitorpamplona.amethyst.commons.ui.layouts.InWindowAnchoredPopup
+import com.vitorpamplona.amethyst.commons.ui.layouts.canUseInWindowGlassOverlay
 import com.vitorpamplona.amethyst.commons.ui.stringRes
 import com.vitorpamplona.amethyst.commons.ui.theme.Size20Modifier
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import androidx.compose.runtime.key as composeKey
 
 private val MenuItemHeight = 36.dp
@@ -182,7 +191,16 @@ private fun SubmenuItem(
 ) {
     val towardSubmenu = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Key.DirectionRight else Key.DirectionLeft
 
-    Box {
+    var rowBounds by remember { mutableStateOf<IntRect?>(null) }
+
+    Box(
+        modifier =
+            Modifier.onGloballyPositioned { coords ->
+                if (!coords.isAttached) return@onGloballyPositioned
+                val r = coords.boundsInRoot()
+                rowBounds = IntRect(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+            },
+    ) {
         ActionItem(
             label = stringRes(group.label),
             symbol = group.symbol,
@@ -202,7 +220,7 @@ private fun SubmenuItem(
         )
 
         if (open != null) {
-            Submenu(actions, takeFocus = open.byKeyOrClick, onClose = onClose)
+            Submenu(actions, takeFocus = open.byKeyOrClick, anchorBounds = rowBounds, onClose = onClose)
         }
     }
 }
@@ -216,11 +234,71 @@ private fun SubmenuItem(
 private fun Submenu(
     actions: List<NoteAction>,
     takeFocus: Boolean,
+    anchorBounds: IntRect?,
     onClose: () -> Unit,
 ) {
     val insetPx = with(LocalDensity.current) { RoundedMenuFirstRowInset.roundToPx() }
-    val positionProvider = remember(insetPx) { SubmenuPositionProvider(insetPx) }
     val awayFromSubmenu = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Key.DirectionLeft else Key.DirectionRight
+
+    val menuItems: @Composable () -> Unit = {
+        val focusManager = LocalFocusManager.current
+        val firstItem = remember { FocusRequester() }
+
+        RoundedMenuSection {
+            actions.forEachIndexed { index, action ->
+                ActionItem(
+                    label = action.label,
+                    symbol = action.symbol,
+                    isDestructive = action.isDestructive,
+                    onHover = {},
+                    onClick = action.onClick,
+                    modifier =
+                        (if (index == 0) Modifier.focusRequester(firstItem) else Modifier)
+                            .onPreviewKeyEvent {
+                                if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (it.key) {
+                                    Key.DirectionDown -> {
+                                        focusManager.moveFocus(FocusDirection.Next)
+                                    }
+
+                                    Key.DirectionUp -> {
+                                        focusManager.moveFocus(FocusDirection.Previous)
+                                    }
+
+                                    awayFromSubmenu -> {
+                                        onClose()
+                                        true
+                                    }
+
+                                    else -> {
+                                        false
+                                    }
+                                }
+                            },
+                )
+            }
+        }
+
+        if (takeFocus) {
+            LaunchedEffect(Unit) { firstItem.requestFocus() }
+        }
+    }
+
+    if (canUseInWindowGlassOverlay() && anchorBounds != null) {
+        InWindowAnchoredPopup(
+            anchorBounds = anchorBounds,
+            onDismiss = onClose,
+            shape = RoundedCornerShape(20.dp),
+            placeBeside = true,
+            interceptOutsideClicks = takeFocus,
+            extraOffset = IntOffset(0, -insetPx),
+        ) {
+            RoundedMenuColumn { menuItems() }
+        }
+        return
+    }
+
+    val positionProvider = remember(insetPx) { SubmenuPositionProvider(insetPx) }
 
     // Keyed, so switching between a hover-opened and a key-opened submenu rebuilds the popup with
     // the matching focus behaviour.
@@ -230,49 +308,7 @@ private fun Submenu(
             onDismissRequest = onClose,
             properties = PopupProperties(focusable = takeFocus),
         ) {
-            val focusManager = LocalFocusManager.current
-            val firstItem = remember { FocusRequester() }
-
-            RoundedMenuSurface {
-                RoundedMenuSection {
-                    actions.forEachIndexed { index, action ->
-                        ActionItem(
-                            label = action.label,
-                            symbol = action.symbol,
-                            isDestructive = action.isDestructive,
-                            onHover = {},
-                            onClick = action.onClick,
-                            modifier =
-                                (if (index == 0) Modifier.focusRequester(firstItem) else Modifier)
-                                    .onPreviewKeyEvent {
-                                        if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                        when (it.key) {
-                                            Key.DirectionDown -> {
-                                                focusManager.moveFocus(FocusDirection.Next)
-                                            }
-
-                                            Key.DirectionUp -> {
-                                                focusManager.moveFocus(FocusDirection.Previous)
-                                            }
-
-                                            awayFromSubmenu -> {
-                                                onClose()
-                                                true
-                                            }
-
-                                            else -> {
-                                                false
-                                            }
-                                        }
-                                    },
-                        )
-                    }
-                }
-            }
-
-            if (takeFocus) {
-                LaunchedEffect(Unit) { firstItem.requestFocus() }
-            }
+            RoundedMenuSurface { menuItems() }
         }
     }
 }

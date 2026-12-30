@@ -489,26 +489,24 @@ private fun AppNavigation(
 
         root.NavigationEffects(accountViewModel, nav, sessionManager)
 
-        DisplayErrorMessages(accountViewModel.toastManager, accountViewModel, nav)
-        DisplayNotifyMessages(accountViewModel, nav)
-        // Marmot device groups: a sibling's link request, an unknown sign-in, this device unlinked.
-        MarmotDevicesPromptHost(accountViewModel, nav)
-        DisplayCrashMessages(accountViewModel, nav)
-        // Background work, a front page printing elsewhere included: one popup for all of it.
         CompositionLocalProvider(LocalChromeHazeState provides appHazeState) {
+            DisplayErrorMessages(accountViewModel.toastManager, accountViewModel, nav)
+            DisplayNotifyMessages(accountViewModel, nav)
+            // Marmot device groups: a sibling's link request, an unknown sign-in, this device unlinked.
+            MarmotDevicesPromptHost(accountViewModel, nav)
+            DisplayCrashMessages(accountViewModel, nav)
+            // Background work, a front page printing elsewhere included: one popup for all of it.
             DisplayBroadcastProgress(accountViewModel, nav)
-        }
-        DisplayBlossomSyncProgress()
-        clickedCustomEmoji?.let { target ->
-            CustomEmojiPackLookupHost(
-                target = target,
-                accountViewModel = accountViewModel,
-                nav = nav,
-                onDismiss = { clickedCustomEmoji = null },
-            )
-        }
-        // Rendered last and outside hazeSource so every glass dialog/sheet/menu blurs the real app behind it.
-        CompositionLocalProvider(LocalChromeHazeState provides appHazeState) {
+            DisplayBlossomSyncProgress()
+            clickedCustomEmoji?.let { target ->
+                CustomEmojiPackLookupHost(
+                    target = target,
+                    accountViewModel = accountViewModel,
+                    nav = nav,
+                    onDismiss = { clickedCustomEmoji = null },
+                )
+            }
+            // Rendered last and outside hazeSource so every glass dialog/sheet/menu blurs the real app behind it.
             InWindowOverlayHost(overlayHost)
         }
     }

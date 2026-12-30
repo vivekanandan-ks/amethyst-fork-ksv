@@ -183,7 +183,7 @@ fun RoundedMenuSection(content: @Composable ColumnScope.() -> Unit) {
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     val color =
         if (translucent) {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.28f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         }
@@ -207,6 +207,20 @@ val RoundedMenuItemModifier = Modifier.clip(MenuItemShape)
  * sizes its menus.
  */
 @Composable
+internal fun RoundedMenuColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                // Material's own 112–280dp item bounds, plus this container's side and section padding.
+                .widthIn(min = 112.dp, max = 280.dp + (MenuSidePadding + MenuSectionPadding) * 2)
+                .width(IntrinsicSize.Max)
+                .padding(horizontal = MenuSidePadding, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(MenuSectionGap),
+        content = content,
+    )
+}
+
+@Composable
 fun RoundedMenuSurface(content: @Composable ColumnScope.() -> Unit) {
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     val scheme = MaterialTheme.colorScheme
@@ -224,17 +238,7 @@ fun RoundedMenuSurface(content: @Composable ColumnScope.() -> Unit) {
         shadowElevation = if (translucent) 2.dp else 3.dp,
         border = border,
     ) {
-        Column(
-            modifier =
-                Modifier
-                    // Material's own 112–280dp item bounds, plus this container's side and section padding.
-                    .widthIn(min = 112.dp, max = 280.dp + (MenuSidePadding + MenuSectionPadding) * 2)
-                    .width(IntrinsicSize.Max)
-                    .padding(horizontal = MenuSidePadding, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(MenuSectionGap),
-        ) {
-            content()
-        }
+        RoundedMenuColumn(content)
     }
 }
 
@@ -278,6 +282,28 @@ fun RoundedCursorMenu(
     onDismissRequest: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (canUseInWindowGlassOverlay()) {
+        var anchorPoint by remember { mutableStateOf<IntRect?>(null) }
+        Spacer(
+            modifier =
+                Modifier.size(0.dp).onGloballyPositioned { coords ->
+                    val parent = coords.parentLayoutCoordinates?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+                    val r = parent.boundsInRoot()
+                    val x = r.left.roundToInt() + at.x
+                    val y = r.top.roundToInt() + at.y
+                    anchorPoint = IntRect(x, y, x, y)
+                },
+        )
+        val point = anchorPoint ?: return
+        InWindowAnchoredPopup(
+            anchorBounds = point,
+            onDismiss = onDismissRequest,
+            shape = MenuShape,
+        ) {
+            RoundedMenuColumn(content)
+        }
+        return
+    }
     val position = remember(at) { CursorMenuPositionProvider(at) }
     Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
         RoundedMenuSurface(content)

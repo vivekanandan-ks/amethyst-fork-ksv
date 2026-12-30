@@ -141,7 +141,7 @@ fun M3ActionSection(content: @Composable ColumnScope.() -> Unit) {
     val translucent = LocalDisplaySettings.current.modernTranslucentBlur
     val color =
         if (translucent) {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.28f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         }

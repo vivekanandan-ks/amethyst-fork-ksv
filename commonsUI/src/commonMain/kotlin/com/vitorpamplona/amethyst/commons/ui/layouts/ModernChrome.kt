@@ -74,6 +74,8 @@ val FloatingTabPillShape = RoundedCornerShape(20.dp)
 private val FloatingBlurRadius = 20.dp
 internal const val TINT_ALPHA_LIGHT = 0.76f
 internal const val TINT_ALPHA_DARK = 0.78f
+internal const val POPUP_TINT_ALPHA_LIGHT = 0.56f
+internal const val POPUP_TINT_ALPHA_DARK = 0.56f
 private const val FALLBACK_ALPHA_LIGHT = 0.90f
 private const val FALLBACK_ALPHA_DARK = 0.88f
 private const val NAV_BAR_3_BUTTON_MIN_DP = 36f
@@ -93,6 +95,8 @@ fun Modifier.modernChromeSurface(
     showRim: Boolean = true,
     keepShape: Boolean = false,
     tintBaseColor: Color = Color.Unspecified,
+    tintAlphaLight: Float = TINT_ALPHA_LIGHT,
+    tintAlphaDark: Float = TINT_ALPHA_DARK,
 ): Modifier {
     val display = LocalDisplaySettings.current
     val floating = display.modernFloatingBars
@@ -128,7 +132,7 @@ fun Modifier.modernChromeSurface(
 
     val fillMod =
         if (liveBlur) {
-            val tintColor = baseColor.copy(alpha = if (isLight) TINT_ALPHA_LIGHT else TINT_ALPHA_DARK)
+            val tintColor = baseColor.copy(alpha = if (isLight) tintAlphaLight else tintAlphaDark)
             val fallbackTint = baseColor.copy(alpha = if (isLight) FALLBACK_ALPHA_LIGHT else FALLBACK_ALPHA_DARK)
             val style =
                 remember(baseColor, tintColor, fallbackTint) {

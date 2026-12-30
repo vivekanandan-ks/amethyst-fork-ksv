@@ -220,6 +220,8 @@ fun InWindowGlassDialog(
                                 shape = shape,
                                 keepShape = true,
                                 tintBaseColor = scheme.surfaceContainerHigh,
+                                tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
+                                tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                             ),
                 ) {
                     content()
@@ -360,6 +362,8 @@ fun InWindowGlassBottomSheet(
                                 shape = GlassSheetShape,
                                 keepShape = true,
                                 tintBaseColor = scheme.surfaceContainerHigh,
+                                tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
+                                tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                             ).clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
@@ -403,6 +407,8 @@ fun InWindowAnchoredPopup(
     onDismiss: () -> Unit,
     shape: Shape = FloatingTabPillShape,
     placeAbove: Boolean = false,
+    placeBeside: Boolean = false,
+    interceptOutsideClicks: Boolean = true,
     extraOffset: IntOffset = IntOffset.Zero,
     content: @Composable () -> Unit,
 ) {
@@ -412,41 +418,42 @@ fun InWindowAnchoredPopup(
         val marginPx = with(LocalDensity.current) { 8.dp.roundToPx() }
         var popupSize by remember { mutableStateOf(IntSize.Zero) }
 
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-        ) {
-            val pos =
-                if (popupSize == IntSize.Zero) {
-                    IntOffset.Zero
-                } else {
-                    val rawX =
-                        if (placeAbove) {
-                            anchorBounds.left + (anchorBounds.width - popupSize.width) / 2
-                        } else {
-                            anchorBounds.left
-                        } + extraOffset.x
-                    val fitsAbove = anchorBounds.top - popupSize.height - marginPx >= 0
-                    val fitsBelow = anchorBounds.bottom + popupSize.height + marginPx <= windowSize.height
-                    val rawY =
-                        when {
-                            placeAbove && fitsAbove -> anchorBounds.top - popupSize.height
-                            !placeAbove && fitsBelow -> anchorBounds.bottom
-                            fitsAbove -> anchorBounds.top - popupSize.height
-                            else -> anchorBounds.bottom
-                        } + extraOffset.y
-                    val maxX = (windowSize.width - popupSize.width - marginPx).coerceAtLeast(marginPx)
-                    val maxY = (windowSize.height - popupSize.height - marginPx).coerceAtLeast(marginPx)
-                    IntOffset(rawX.coerceIn(marginPx, maxX), rawY.coerceIn(marginPx, maxY))
-                }
-            val maxHeightDp = with(LocalDensity.current) { (windowSize.height - marginPx * 4).coerceAtLeast(120).toDp() }
+        val pos =
+            if (popupSize == IntSize.Zero) {
+                IntOffset.Zero
+            } else {
+                val rawX =
+                    when {
+                        placeBeside -> {
+                            val after = anchorBounds.right
+                            val before = anchorBounds.left - popupSize.width
+                            if (after + popupSize.width + marginPx <= windowSize.width) after else before
+                        }
 
+                        placeAbove -> {
+                            anchorBounds.left + (anchorBounds.width - popupSize.width) / 2
+                        }
+
+                        else -> {
+                            anchorBounds.left
+                        }
+                    } + extraOffset.x
+                val fitsAbove = anchorBounds.top - popupSize.height - marginPx >= 0
+                val fitsBelow = anchorBounds.bottom + popupSize.height + marginPx <= windowSize.height
+                val rawY =
+                    when {
+                        placeBeside -> anchorBounds.top
+                        placeAbove && fitsAbove -> anchorBounds.top - popupSize.height
+                        !placeAbove && fitsBelow -> anchorBounds.bottom
+                        fitsAbove -> anchorBounds.top - popupSize.height
+                        else -> anchorBounds.bottom
+                    } + extraOffset.y
+                val maxX = (windowSize.width - popupSize.width - marginPx).coerceAtLeast(marginPx)
+                val maxY = (windowSize.height - popupSize.height - marginPx).coerceAtLeast(marginPx)
+                IntOffset(rawX.coerceIn(marginPx, maxX), rawY.coerceIn(marginPx, maxY))
+            }
+        val maxHeightDp = with(LocalDensity.current) { (windowSize.height - marginPx * 4).coerceAtLeast(120).toDp() }
+        val surfaceContent: @Composable () -> Unit = {
             Surface(
                 shape = shape,
                 color = Color.Transparent,
@@ -465,10 +472,29 @@ fun InWindowAnchoredPopup(
                             shape = shape,
                             keepShape = true,
                             tintBaseColor = scheme.surfaceContainerHigh,
+                            tintAlphaLight = POPUP_TINT_ALPHA_LIGHT,
+                            tintAlphaDark = POPUP_TINT_ALPHA_DARK,
                         ),
             ) {
                 content()
             }
+        }
+
+        if (interceptOutsideClicks) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        ),
+            ) {
+                surfaceContent()
+            }
+        } else {
+            surfaceContent()
         }
     }
 }
